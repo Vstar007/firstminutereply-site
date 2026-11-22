@@ -1,0 +1,622 @@
+{
+  "name": "LeadLock S1 - Website Intake",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": null,
+        "maxResults": 1
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Website form"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "client_id",
+            "value": "{{replace(lower(trim(1.client_id));/[^a-z0-9-]/g;emptystring)}}"
+          },
+          {
+            "name": "name",
+            "value": "{{replace(replace(substring(trim(1.name);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "email",
+            "value": "{{substring(replace(lower(trim(1.email));/[^a-z0-9@._+-]/g;emptystring);0;120)}}"
+          },
+          {
+            "name": "digits",
+            "value": "{{substring(replace(1.phone;/\\D/g;emptystring);0;15)}}"
+          },
+          {
+            "name": "zip",
+            "value": "{{substring(replace(1.zip;/\\D/g;emptystring);0;5)}}"
+          },
+          {
+            "name": "service",
+            "value": "{{replace(replace(substring(1.service;0;160);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "message",
+            "value": "{{replace(replace(substring(1.message;0;1000);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "company",
+            "value": "{{replace(replace(substring(1.business;0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "consent",
+            "value": "{{replace(replace(substring(lower(toString(1.consent));0;5);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "consent_text",
+            "value": "{{replace(replace(substring(1.consent_text;0;400);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "campaign",
+            "value": "{{replace(replace(substring(1.campaign;0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "honeypot",
+            "value": "{{substring(1.companyWebsite;0;50)}}"
+          },
+          {
+            "name": "token",
+            "value": "{{replace(replace(substring(1.turnstile_token;0;2048);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Clean input"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "phone",
+            "value": "+1{{if(length(3.digits) = 11; substring(3.digits;1;11); 3.digits)}}"
+          },
+          {
+            "name": "dedupe_key",
+            "value": "{{3.client_id}}|{{3.digits}}|{{3.email}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Normalize phone"
+        }
+      },
+      "filter": {
+        "name": "Passes honeypot / required fields",
+        "conditions": [
+          [
+            {
+              "a": "{{3.client_id}}",
+              "o": "exist"
+            },
+            {
+              "a": "{{3.email}}",
+              "o": "exist"
+            },
+            {
+              "a": "{{3.honeypot}}",
+              "o": "notexist"
+            },
+            {
+              "a": "{{3.token}}",
+              "o": "exist"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [],
+        "qs": [],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "10",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"secret\":\"{{2.turnstile_secret}}\",\"response\":\"{{3.token}}\"}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Verify Turnstile"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.client_id}}',{active})"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Find active client"
+        }
+      },
+      "filter": {
+        "name": "Human (Turnstile ok)",
+        "conditions": [
+          [
+            {
+              "a": "{{5.data.success}}",
+              "o": "text:equal",
+              "b": "true"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({dedupe_key}='{{4.dedupe_key}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Check duplicate (10 min)"
+        }
+      },
+      "filter": {
+        "name": "Client found",
+        "conditions": [
+          [
+            {
+              "a": "{{length(6.data.records)}}",
+              "o": "number:greater",
+              "b": "0"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 0,
+          "name": "Valid phone?"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://lookups.twilio.com/v2/PhoneNumbers/{{4.phone}}",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [],
+                "qs": [
+                  {
+                    "name": "Fields",
+                    "value": "line_type_intelligence"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "{{2.twilio_sid}}",
+                "authPass": "{{2.twilio_token}}",
+                "timeout": "10",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 0,
+                  "name": "Twilio Lookup (mobile?)"
+                }
+              },
+              "filter": {
+                "name": "New lead, phone looks valid",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(7.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{4.phone}}",
+                      "o": "text:pattern",
+                      "b": "^\\+1[2-9]\\d{9}$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 9,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "statusCode": "0",
+                    "data": ""
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2400,
+                      "y": 200
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {},
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 0,
+                  "name": "SMS allowed?"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 10,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "{{2.process_lead_url}}",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "15",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{6.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"true\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3000,
+                          "y": 0,
+                          "name": "Send to S3 (SMS ok)"
+                        }
+                      },
+                      "filter": {
+                        "name": "Mobile + consent",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{8.data.valid}}",
+                              "o": "text:equal",
+                              "b": "true"
+                            },
+                            {
+                              "a": "{{8.data.line_type_intelligence.type}}",
+                              "o": "text:notequal",
+                              "b": "landline"
+                            },
+                            {
+                              "a": "{{3.consent}}",
+                              "o": "text:equal",
+                              "b": "true"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 11,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "{{2.process_lead_url}}",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "15",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{6.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3000,
+                          "y": 400,
+                          "name": "Send to S3 (email only)"
+                        }
+                      },
+                      "filter": {
+                        "name": "Can't text this lead",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{8.data.valid}}",
+                              "o": "text:notequal",
+                              "b": "true"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{8.data.line_type_intelligence.type}}",
+                              "o": "text:equal",
+                              "b": "landline"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{3.consent}}",
+                              "o": "text:notequal",
+                              "b": "true"
+                            }
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 13,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "{{2.process_lead_url}}",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "15",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{6.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 400,
+                  "name": "Send to S3 (bad phone, email only)"
+                }
+              },
+              "filter": {
+                "name": "New lead, phone invalid",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(7.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{4.phone}}",
+                      "o": "text:notpattern",
+                      "b": "^\\+1[2-9]\\d{9}$"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

@@ -1,0 +1,120 @@
+<!--
+  LeadLock contractor lead form (drop-in snippet).
+  Paste this whole block into any page of the contractor's site (WordPress "Custom HTML"
+  block, Webflow Embed, Wix HTML, Squarespace Code block, or plain HTML).
+
+  Before pasting, change the three values in the CONFIG section below:
+    LEADLOCK_WEBHOOK   the S1 Website Intake webhook URL (same for every contractor)
+    LEADLOCK_CLIENT    this contractor's client_id from the Airtable Clients table
+    TURNSTILE_SITEKEY  your Cloudflare Turnstile site key (add the contractor's domain to it)
+  and the business name in the consent sentence.
+-->
+<div id="leadlock-form-wrap" style="max-width:520px;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a">
+  <form id="leadlock-form" novalidate style="display:grid;gap:12px">
+    <div style="position:absolute;left:-9999px" aria-hidden="true">
+      <label for="ll-company-website">Leave empty</label>
+      <input type="text" id="ll-company-website" name="companyWebsite" tabindex="-1" autocomplete="off">
+    </div>
+    <label for="ll-name" style="font-weight:bold;font-size:14px">Your name *
+      <input id="ll-name" name="name" required autocomplete="name" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px">
+    </label>
+    <label for="ll-phone" style="font-weight:bold;font-size:14px">Mobile phone *
+      <input id="ll-phone" name="phone" type="tel" required autocomplete="tel" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px">
+    </label>
+    <label for="ll-email" style="font-weight:bold;font-size:14px">Email *
+      <input id="ll-email" name="email" type="email" required autocomplete="email" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px">
+    </label>
+    <label for="ll-zip" style="font-weight:bold;font-size:14px">ZIP code
+      <input id="ll-zip" name="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px">
+    </label>
+    <label for="ll-service" style="font-weight:bold;font-size:14px">What do you need? *
+      <select id="ll-service" name="service" required style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px">
+        <option value="">Choose one</option>
+        <option>AC not cooling</option>
+        <option>No heat / furnace problem</option>
+        <option>Water heater / no hot water</option>
+        <option>Leak or burst pipe</option>
+        <option>Clogged drain or toilet</option>
+        <option>Sewer backup</option>
+        <option>New system or replacement quote</option>
+        <option>Maintenance / tune-up</option>
+        <option>Something else</option>
+      </select>
+    </label>
+    <label for="ll-message" style="font-weight:bold;font-size:14px">Tell us a bit more
+      <textarea id="ll-message" name="message" rows="3" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border:1px solid #c7d2dc;border-radius:6px;font-size:15px"></textarea>
+    </label>
+    <label for="ll-consent" style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#5b6e80;line-height:1.5">
+      <input id="ll-consent" name="consent" type="checkbox" required style="margin-top:3px">
+      <span id="ll-consent-text">I agree to receive text messages from BUSINESS NAME about my request. Msg &amp; data rates may apply. Msg frequency varies. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase.</span>
+    </label>
+    <div class="cf-turnstile" id="ll-turnstile"></div>
+    <button type="submit" id="ll-submit" style="padding:12px;border:0;border-radius:6px;background:#c8732a;color:#fff;font-weight:bold;font-size:16px;cursor:pointer">Get help now</button>
+    <p id="ll-ok" role="status" style="display:none;margin:0;padding:10px;border-radius:6px;background:#e6f4ec;color:#1f6b3c">Thanks! We just sent you a text and will call you shortly.</p>
+    <p id="ll-err" role="alert" style="display:none;margin:0;padding:10px;border-radius:6px;background:#fbe9e7;color:#9c2b1f"></p>
+  </form>
+</div>
+<script>
+(function () {
+  // ---------------- CONFIG ----------------
+  var LEADLOCK_WEBHOOK = "https://hook.us2.make.com/REPLACE_WITH_S1_WEBHOOK";
+  var LEADLOCK_CLIENT = "replace-with-client-id";
+  var TURNSTILE_SITEKEY = "1x00000000000000000000AA"; // Cloudflare test key: always passes
+  // ----------------------------------------
+
+  var form = document.getElementById("leadlock-form");
+  var ok = document.getElementById("ll-ok");
+  var err = document.getElementById("ll-err");
+  var btn = document.getElementById("ll-submit");
+
+  window.leadlockTurnstileReady = function () {
+    window.turnstile.render("#ll-turnstile", { sitekey: TURNSTILE_SITEKEY });
+  };
+  var ts = document.createElement("script");
+  ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=leadlockTurnstileReady&render=explicit";
+  ts.async = true; ts.defer = true;
+  document.head.appendChild(ts);
+
+  function showError(text) { err.textContent = text; err.style.display = "block"; }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    ok.style.display = "none"; err.style.display = "none";
+    if (form.companyWebsite.value) { form.reset(); ok.style.display = "block"; return; }
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    var tokenEl = form.querySelector("[name='cf-turnstile-response']");
+    var token = tokenEl ? tokenEl.value : "";
+    if (!token) { showError("Please complete the “I’m human” check, then submit again."); return; }
+
+    var params = new URLSearchParams(window.location.search);
+    var payload = {
+      client_id: LEADLOCK_CLIENT,
+      name: form.name.value.trim(),
+      phone: form.phone.value.trim(),
+      email: form.email.value.trim(),
+      zip: form.zip.value.trim(),
+      service: form.service.value,
+      message: form.message.value.trim(),
+      consent: form.consent.checked,
+      consent_text: document.getElementById("ll-consent-text").textContent.trim(),
+      campaign: params.get("utm_campaign") || params.get("utm_source") || "",
+      companyWebsite: "",
+      turnstile_token: token
+    };
+    btn.disabled = true; btn.textContent = "Sending…";
+    fetch(LEADLOCK_WEBHOOK, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      if (!r.ok) throw new Error("bad status");
+      form.reset(); ok.style.display = "block";
+    }).catch(function () {
+      showError("Something went wrong. Please try again or call us directly.");
+    }).finally(function () {
+      btn.disabled = false; btn.textContent = "Get help now";
+      if (window.turnstile) window.turnstile.reset("#ll-turnstile");
+    });
+  });
+})();
+</script>

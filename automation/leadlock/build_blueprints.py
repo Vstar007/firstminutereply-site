@@ -1,0 +1,799 @@
+"""Generate the LeadLock Make.com scenario blueprints (S1-S6).
+
+Run:  python automation/leadlock/build_blueprints.py
+Output: automation/leadlock/blueprints/*.json (import each in Make: Scenarios > ... > Import Blueprint)
+
+The blueprints use only Make's built-in apps (Webhooks, HTTP, JSON, Router, Iterator,
+Tools, Data store). Every external call (Claude, Twilio, SendGrid, Airtable, Turnstile)
+goes through the HTTP app, and every secret is read at run time from the
+`fmr_config` data store record "main". No secret is ever written into a blueprint.
+
+The script also validates its output: unique module ids, balanced {{ }} mappings, and
+every `N.field` reference pointing at a module that runs earlier on the same path.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "blueprints"
+
+MODEL = "claude-sonnet-5-5"
+ANTHROPIC_VERSION = "2026-10-21"
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+AIRTABLE = "https://api.airtable.com/v0/{{CFG.airtable_base_id}}"
+
+
+# --------------------------------------------------------------------------- IML helpers
+def S(expr: str) -> str:
+    """Sanitize text for safe use inside raw JSON bodies and messages.
+
+    Control characters, backslashes and < > become spaces; double quotes become '.
+    Regexes use \\x escapes so no literal quote/backslash appears in the formula.
+    """
+    return (
+        "replace(replace(" + expr + r";/[\x00-\x1F\x7F\x5C\x3C\x3E]+/g;space);/\x22/g;')"
+    )
+
+
+def cut(expr: str, n: int) -> str:
+    return f"substring({expr};0;{n})"
+
+
+def m(expr: str) -> str:
+    return "{{" + expr + "}}"
+
+
+def cond(a: str, op: str, b: str = "") -> dict:
+    c = {"a": a, "o": op}
+    if op not in ("exist", "notexist"):
+        c["b"] = b
+    return c
+
+
+def filt(name: str, *and_groups: list[dict]) -> dict:
+    """Filter = OR of AND-groups."""
+    return {"name": name, "conditions": [list(g) for g in and_groups]}
+
+
+def load(name: str) -> str:
+    return (HERE / name).read_text(encoding="utf-8")
+
+
+def fill(template: str, values: dict[str, str]) -> str:
+    def rep(mo):
+        key = mo.group(1)
+        if key not in values:
+            raise KeyError(f"no value for <<{key}>>")
+        return values[key]
+
+    return re.sub(r"<<(\w+)>>", rep, template)
+
+
+def jstr(text: str) -> str:
+    """JSON-escape literal text for a raw JSON body, keeping {{ }} mappings intact."""
+    return json.dumps(text, ensure_ascii=False)[1:-1]
+
+
+# --------------------------------------------------------------------------- builder
+class Blueprint:
+    def __init__(self, name: str, cfg_first: bool = False):
+        self.name = name
+        self._id = 0
+        self.cfg_first = cfg_first
+
+    def nid(self) -> int:
+        self._id += 1
+        return self._id
+
+    # Every module dict gets an id, version and a designer position later.
+    def mod(self, module, version, mapper=None, parameters=None, *, label=None,
+            filter=None, onerror=None, routes=None):
+        d = {"id": self.nid(), "module": module, "version": version,
+             "parameters": parameters or {}, "mapper": mapper}
+        meta = {"designer": {"x": 0, "y": 0}}
+        if label:
+            meta["designer"]["name"] = label
+        d["metadata"] = meta
+        if filter:
+            d["filter"] = filter
+        if onerror:
+            d["onerror"] = onerror
+        if routes is not None:
+            d["routes"] = [{"flow": r} for r in routes]
+        return d
+
+    # ---- module shortcuts
+    def webhook(self, label):
+        return self.mod("gateway:CustomWebHook", 1, None,
+                        {"hook": None, "maxResults": 1}, label=label)
+
+    def config(self):
+        return self.mod("datastore:GetRecord", 1, {"key": "main", "returnWrapped": False},
+                        {"datastore": None}, label="Load fmr_config")
+
+    def setvars(self, label, variables: dict[str, str], **kw):
+        return self.mod("util:SetVariables", 1, {
+            "variables": [{"name": k, "value": v} for k, v in variables.items()],
+            "scope": "roundtrip"}, label=label, **kw)
+
+    def http(self, label, url, method="get", *, headers=None, qs=None, json_body=None,
+             form=None, basic=None, timeout="", **kw):
+        mp = {
+            "url": url, "serializeUrl": False, "method": method,
+            "headers": [{"name": k, "value": v} for k, v in (headers or {}).items()],
+            "qs": [{"name": k, "value": v} for k, v in (qs or {}).items()],
+            "parseResponse": True, "authUser": "", "authPass": "", "timeout": timeout,
+            "shareCookies": False, "ca": "", "rejectUnauthorized": True,
+            "followRedirect": True, "useQuerystring": False, "gzip": True,
+            "useMtls": False, "followAllRedirects": False,
+        }
+        if basic:
+            mp["authUser"], mp["authPass"] = basic
+        if json_body is not None:
+            mp.update(bodyType="raw", contentType="application/json", data=json_body)
+        elif form is not None:
+            mp.update(bodyType="x_www_form_urlencoded",
+                      fields=[{"key": k, "value": v} for k, v in form.items()])
+        else:
+            mp["bodyType"] = ""
+        return self.mod("http:ActionSendData", 3, mp, label=label, **kw)
+
+    def router(self, label, routes):
+        return self.mod("builtin:BasicRouter", 1, None, label=label, routes=routes)
+
+    def ignore(self):
+        return self.mod("builtin:Ignore", 1, None)
+
+    def resume(self, outputs: dict):
+        return self.mod("builtin:Resume", 1, outputs)
+
+    def parse_json(self, label, json_expr, **kw):
+        return self.mod("json:ParseJSON", 1, {"json": json_expr}, {"type": ""}, label=label, **kw)
+
+    def iterator(self, label, array_expr, **kw):
+        return self.mod("builtin:BasicFeeder", 1, {"array": array_expr}, label=label, **kw)
+
+    def respond(self, label, body, content_type):
+        return self.mod("gateway:WebhookRespond", 1, {
+            "status": "200", "body": body,
+            "headers": [{"key": "Content-Type", "value": content_type}]}, label=label)
+
+    # ---- service shortcuts
+    def airtable(self, label, method, path, cfg, *, qs=None, body=None, **kw):
+        return self.http(label, AIRTABLE.replace("CFG", str(cfg)) + path, method,
+                         headers={"Authorization": f"Bearer {m(f'{cfg}.airtable_token')}"},
+                         qs=qs, json_body=body, **kw)
+
+    def twilio(self, label, cfg, resource, form, **kw):
+        return self.http(label,
+                         "https://api.twilio.com/2010-04-01/Accounts/"
+                         + m(f"{cfg}.twilio_sid") + f"/{resource}.json",
+                         "post", form=form,
+                         basic=(m(f"{cfg}.twilio_sid"), m(f"{cfg}.twilio_token")), **kw)
+
+    def sendgrid(self, label, cfg, *, to, to_name, from_email, from_name, reply_to,
+                 subject, text, html, **kw):
+        body = (
+            '{"personalizations":[{"to":[{"email":"' + to + '","name":"' + to_name + '"}]}],'
+            '"from":{"email":"' + from_email + '","name":"' + from_name + '"},'
+            '"reply_to":{"email":"' + reply_to + '"},'
+            '"subject":"' + subject + '",'
+            '"content":[{"type":"text/plain","value":"' + text + '"},'
+            '{"type":"text/html","value":"' + html + '"}]}'
+        )
+        return self.http(label, "https://api.sendgrid.com/v3/mail/send", "post",
+                         headers={"Authorization": f"Bearer {m(f'{cfg}.sendgrid_key')}"},
+                         json_body=body, **kw)
+
+    def alert(self, cfg, scenario, step, detail, *, email="", phone="", client=""):
+        """POST to S6 (error alert). Used inside error handlers and fallback routes."""
+        body = (
+            '{"auth":"' + m(f"{cfg}.internal_key") + '","scenario":"' + scenario
+            + '","step":"' + step + '","detail":"' + jstr(detail) + '","lead_email":"'
+            + email + '","lead_phone":"' + phone + '","client_id":"' + client + '"}'
+        )
+        return self.http(f"Alert S6: {step}", m(f"{cfg}.error_alert_url"), "post",
+                         json_body=body, timeout="10")
+
+    def on_fail(self, cfg, scenario, step, **who):
+        """Error handler: report to S6, then skip this route without stopping the run."""
+        return [self.alert(cfg, scenario, step, f"{step} failed", **who), self.ignore()]
+
+    def claude(self, label, cfg, system, user, schema, max_tokens=1500):
+        body = (
+            '{"model":"' + MODEL + '","max_tokens":' + str(max_tokens) + ','
+            '"fallbacks":"default",'
+            '"output_config":{"effort":"low","format":{"type":"json_schema","schema":'
+            + json.dumps(schema, separators=(",", ":")) + ' } },'
+            '"system":"' + jstr(system) + '",'
+            '"messages":[{"role":"user","content":"' + jstr(user) + '"}]}'
+        )
+        return self.http(label, "https://api.anthropic.com/v1/messages", "post",
+                         headers={"x-api-key": m(f"{cfg}.anthropic_key"),
+                                  "anthropic-version": ANTHROPIC_VERSION,
+                                  "anthropic-beta": FALLBACK_BETA},
+                         json_body=body, timeout="40",
+                         onerror=[self.resume({"statusCode": "0", "data": ""})])
+
+    def build(self, flow, instant=True):
+        place(flow, 0, 0)
+        return {
+            "name": self.name,
+            "flow": flow,
+            "metadata": {
+                "instant": instant,
+                "version": 1,
+                "scenario": {"roundtrips": 1, "maxErrors": 3, "autoCommit": True,
+                             "autoCommitTriggerLast": True, "sequential": False,
+                             # Turn "Data is confidential" on in scenario settings after go-live
+                             # testing; it hides lead data from execution logs.
+                             "confidential": False, "dataloss": False, "dlq": False,
+                             "freshVariables": False},
+                "designer": {"orphans": []},
+            },
+        }
+
+
+def place(flow, x, y):
+    """Lay modules out left-to-right, router routes stacked vertically."""
+    for d in flow:
+        d["metadata"]["designer"]["x"], d["metadata"]["designer"]["y"] = x, y
+        for i, h in enumerate(d.get("onerror", [])):
+            h["metadata"]["designer"]["x"], h["metadata"]["designer"]["y"] = x + 300 * i, y + 200
+        if "routes" in d:
+            for i, r in enumerate(d["routes"]):
+                place(r["flow"], x + 300, y + 400 * i)
+        x += 300
+
+
+# --------------------------------------------------------------------------- shared pieces
+STOP_FOOTER = ". Reply STOP to opt out."
+
+
+def ai_checks(p: int) -> tuple[dict, dict]:
+    """Post-checks on AI output (route filter to send it, and its inverse)."""
+    sms, email = f"{{{{{p}.sms_message}}}}", f"{{{{{p}.email_body}}}}"
+    length = f"{{{{length({p}.sms_message)}}}}"
+    ok = filt("AI text passes checks",
+              [cond(length, "number:greater", "0"), cond(length, "number:less", "321"),
+               cond(sms, "text:notcontain:ci", "http"), cond(sms, "text:notcontain:ci", "www."),
+               cond(email, "text:notcontain:ci", "http"), cond(email, "text:notcontain:ci", "www.")])
+    bad = filt("AI text fails checks",
+               [cond(length, "number:equal", "0")], [cond(length, "number:greater", "320")],
+               [cond(sms, "text:contain:ci", "http")], [cond(sms, "text:contain:ci", "www.")],
+               [cond(email, "text:contain:ci", "http")], [cond(email, "text:contain:ci", "www.")])
+    return ok, bad
+
+
+def claude_ok(c: int) -> tuple[dict, dict]:
+    ok = filt("Claude answered",
+              [cond(m(f"{c}.statusCode"), "number:equal", "200"),
+               cond(m(f"{c}.data.stop_reason"), "text:equal", "end_turn")])
+    bad = filt("Claude failed",
+               [cond(m(f"{c}.statusCode"), "number:notequal", "200")],
+               [cond(m(f"{c}.data.stop_reason"), "text:notequal", "end_turn")])
+    return ok, bad
+
+
+def ai_text(c: int) -> str:
+    return m(f"first(map({c}.data.content;text;type;text))")
+
+
+def email_html(business: str, body: str, phone: str) -> str:
+    html = load("templates/email.html").strip()
+    return jstr(html.replace("{{BUSINESS}}", "\x00B").replace("{{BODY}}", "\x00C")
+                .replace("{{PHONE}}", "\x00P")).replace("\\u0000B", business) \
+        .replace("\\u0000C", body).replace("\\u0000P", phone)
+
+
+# --------------------------------------------------------------------------- S1 / S2 intake
+def intake(name, fb: bool):
+    b = Blueprint(name)
+    CFG = 2
+    f = {  # payload field names
+        "client": "client_id", "name": "full_name" if fb else "name",
+        "phone": "phone_number" if fb else "phone", "email": "email",
+        "zip": "zip_code" if fb else "zip", "service": "service_needed" if fb else "service",
+        "message": "details" if fb else "message", "company": "company" if fb else "business",
+    }
+    trig = b.webhook("Facebook lead (swap for Watch Leads)" if fb else "Website form")
+    cfg = b.config()
+    clean = b.setvars("Clean input", {
+        "client_id": m(r"replace(lower(trim(1." + f["client"] + r"));/[^a-z0-9-]/g;emptystring)"),
+        "name": m(S(cut("trim(1." + f["name"] + ")", 80))),
+        "email": m(cut(r"replace(lower(trim(1." + f["email"] + r"));/[^a-z0-9@._+-]/g;emptystring)", 120)),
+        "digits": m(cut(r"replace(1." + f["phone"] + r";/\D/g;emptystring)", 15)),
+        "zip": m(cut(r"replace(1." + f["zip"] + r";/\D/g;emptystring)", 5)),
+        "service": m(S(cut("1." + f["service"], 160))),
+        "message": m(S(cut("1." + f["message"], 1000))),
+        "company": m(S(cut("1." + f["company"], 80))),
+        "consent": m(S(cut("lower(toString(1.consent))", 5))),
+        "consent_text": m(S(cut("1.consent_text", 400))),
+        "campaign": m(S(cut("1.campaign", 80))),
+        "honeypot": m(cut("1.companyWebsite", 50)) if not fb else "",
+        "token": m(S(cut("1.turnstile_token", 2048))) if not fb else "",
+    })
+    gate = [cond(m("3.client_id"), "exist"), cond(m("3.email"), "exist")]
+    if fb:
+        gate.append(cond(m("1.auth"), "text:equal", m(f"{CFG}.internal_key")))
+    else:
+        gate.append(cond(m("3.honeypot"), "notexist"))
+        gate.append(cond(m("3.token"), "exist"))
+    phone = b.setvars("Normalize phone", {
+        "phone": "+1" + m("if(length(3.digits) = 11; substring(3.digits;1;11); 3.digits)"),
+        "dedupe_key": m("3.client_id") + "|" + m("3.digits") + "|" + m("3.email"),
+    }, filter=filt("Passes honeypot / required fields" if not fb else "Authorized test payload",
+                   gate))
+    flow = [trig, cfg, clean, phone]
+    if not fb:
+        ts = b.http("Verify Turnstile", "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+                    "post", json_body='{"secret":"' + m(f"{CFG}.turnstile_secret")
+                    + '","response":"' + m("3.token") + '"}', timeout="10")
+        flow.append(ts)
+        client_filter = filt("Human (Turnstile ok)",
+                             [cond(m(f"{ts['id']}.data.success"), "text:equal", "true")])
+    else:
+        client_filter = None
+    client = b.airtable("Find active client", "get", "/Clients", CFG, qs={
+        "filterByFormula": "AND({client_id}='" + m("3.client_id") + "',{active})",
+        "maxRecords": "1"}, filter=client_filter)
+    C = client["id"]
+    dup = b.airtable("Check duplicate (10 min)", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({dedupe_key}='" + m("4.dedupe_key")
+                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)",
+        "maxRecords": "1"},
+        filter=filt("Client found", [cond(m(f"length({C}.data.records)"), "number:greater", "0")]))
+    D = dup["id"]
+    flow += [client, dup]
+
+    def forward(label, phone_expr, sms_ok, **kw):
+        fields = {
+            "auth": m(f"{CFG}.internal_key"),
+            "client_record_id": m(f"{C}.data.records[1].id"),
+            "client_id": m("3.client_id"), "name": m("3.name"), "email": m("3.email"),
+            "phone": phone_expr, "sms_ok": sms_ok, "consent_text": m("3.consent_text"),
+            "company": m("3.company"), "service": m("3.service"), "message": m("3.message"),
+            "zip": m("3.zip"), "source": "facebook_ad" if fb else "website",
+            "campaign": m("3.campaign"), "dedupe_key": m("4.dedupe_key"),
+        }
+        body = "{" + ",".join(f'"{k}":"{v}"' for k, v in fields.items()) + "}"
+        return b.http(label, m(f"{CFG}.process_lead_url"), "post", json_body=body,
+                      timeout="15", **kw)
+
+    not_dup = cond(m(f"length({D}.data.records)"), "number:equal", "0")
+    pattern = r"^\+1[2-9]\d{9}$"
+    lookup = b.http("Twilio Lookup (mobile?)",
+                    "https://lookups.twilio.com/v2/PhoneNumbers/" + m("4.phone"), "get",
+                    qs={"Fields": "line_type_intelligence"},
+                    basic=(m(f"{CFG}.twilio_sid"), m(f"{CFG}.twilio_token")), timeout="10",
+                    filter=filt("New lead, phone looks valid",
+                                [not_dup, cond(m("4.phone"), "text:pattern", pattern)]),
+                    onerror=None)
+    lookup["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
+    L = lookup["id"]
+    sms_good = [cond(m(f"{L}.data.valid"), "text:equal", "true"),
+                cond(m(f"{L}.data.line_type_intelligence.type"), "text:notequal", "landline"),
+                cond(m("3.consent"), "text:equal", "true")]
+    sms_bad = filt("Can't text this lead",
+                   [cond(m(f"{L}.data.valid"), "text:notequal", "true")],
+                   [cond(m(f"{L}.data.line_type_intelligence.type"), "text:equal", "landline")],
+                   [cond(m("3.consent"), "text:notequal", "true")])
+    after_lookup = b.router("SMS allowed?", [
+        [forward("Send to S3 (SMS ok)", m("4.phone"), "true",
+                 filter=filt("Mobile + consent", sms_good))],
+        [forward("Send to S3 (email only)", m("4.phone"), "false", filter=sms_bad)],
+    ])
+    route_bad_phone = forward("Send to S3 (bad phone, email only)", "", "false",
+                              filter=filt("New lead, phone invalid",
+                                          [not_dup, cond(m("4.phone"), "text:notpattern", pattern)]))
+    flow.append(b.router("Valid phone?", [[lookup, after_lookup], [route_bad_phone]]))
+    return b.build(flow)
+
+
+# --------------------------------------------------------------------------- S3 process lead
+def process_lead():
+    b = Blueprint("LeadLock S3 - Process Lead")
+    CFG = 2
+    trig = b.webhook("Lead from S1/S2 (internal)")
+    cfg = b.config()
+    client = b.airtable("Get client", "get", "/Clients/" + m("1.client_record_id"), CFG,
+                        filter=filt("Authorized internal call", [
+                            cond(m("1.auth"), "text:equal", m(f"{CFG}.internal_key")),
+                            cond(m("1.client_record_id"), "text:pattern", r"^rec[A-Za-z0-9]{14}$")]))
+    K = client["id"]
+    cf = lambda f: f"{K}.data.fields.{f}"  # noqa: E731
+    ctx = b.setvars("Client context", {
+        "business": m(S(cut(f"ifempty({cf('business_name')};our team)", 80))),
+        "trade": m(S(cut(f"ifempty({cf('trade')};home services)", 60))),
+        "city": m(S(cut(f"ifempty({cf('city')};your area)", 60))),
+        "booking_phone": m(S(cut(cf("booking_phone"), 30))),
+        "promise": m(S(cut(f"ifempty({cf('response_promise')};shortly)", 60))),
+        "owner_phone": m(S(cut(cf("owner_phone"), 20))),
+        "owner_email": m(S(cut(cf("owner_email"), 120))),
+        "twilio_from": m(S(cut(cf("twilio_from"), 20))),
+        "from_email": m(S(cut(cf("from_email"), 120))),
+        "timezone": m(S(cut(f"ifempty({cf('timezone')};America/Chicago)", 40))),
+        "first_name": m(S(cut("first(split(1.name;space))", 40))),
+    })
+    X = ctx["id"]
+    system = fill(load("prompts/initial-system.txt"), {
+        "business_name": m(f"{X}.business"), "trade": m(f"{X}.trade"), "city": m(f"{X}.city"),
+        "booking_phone": m(f"{X}.booking_phone"), "response_promise": m(f"{X}.promise")})
+    user = fill(load("prompts/initial-user.txt"), {
+        "name": m("1.name"), "service": m("1.service"),
+        "message": m("1.company") + " " + m("1.message"), "zip": m("1.zip"),
+        "source": m("1.source"), "campaign": m("1.campaign")})
+    schemas = json.loads(load("prompts/schemas.json"))
+    ai = b.claude("Claude: score + write", CFG, system, user, schemas["initial"])
+    A = ai["id"]
+
+    who = {"email": m("1.email"), "phone": m("1.phone"), "client": m("1.client_id")}
+
+    def send_chain(V, with_alert=None):
+        sms_text = m(f"{V}.sms") + " - " + m(f"{X}.business") + STOP_FOOTER
+        html = email_html(m(f"{X}.business"), m(f"{V}.email_body"), m(f"{X}.booking_phone"))
+        owner_sms = ("NEW LEAD (" + m(f"{V}.score") + "/100 " + m(f"{V}.urgency") + ") "
+                     + m("1.name") + " " + m("1.phone") + " | " + m(f"{V}.service_type")
+                     + " | ZIP " + m("1.zip") + " | " + m(f"{V}.summary"))
+        lead_fields = {
+            "name": m("1.name"), "phone": m("1.phone"), "email": m("1.email"),
+            "service": m("1.service"), "message": m("1.message"), "zip": m("1.zip"),
+            "source": m("1.source"), "campaign": m("1.campaign"), "client_id": m("1.client_id"),
+            "business_name": m(f"{X}.business"), "twilio_from": m(f"{X}.twilio_from"),
+            "owner_phone": m(f"{X}.owner_phone"), "owner_email": m(f"{X}.owner_email"),
+            "from_email": m(f"{X}.from_email"), "booking_phone": m(f"{X}.booking_phone"),
+            "timezone": m(f"{X}.timezone"), "status": "Contacted",
+            "urgency": m(f"{V}.urgency"), "service_type": m(f"{V}.service_type"),
+            "contractor_summary": m(f"{V}.summary"), "sms_text": sms_text,
+            "email_subject": m(f"{V}.email_subject"), "ai_used": m(f"{V}.ai_used"),
+            "sms_ok": m("1.sms_ok"), "consent_text": m("1.consent_text"),
+            "consent_at": m("now"), "dedupe_key": m("1.dedupe_key"),
+            "followup_enabled": m(cf("followup_enabled")),
+        }
+        rec = ",".join(f'"{k}":"{v}"' for k, v in lead_fields.items())
+        rec += ',"lead_score":' + m(f"{V}.score") + ',"follow_up_count":0'
+        rec += ',"client":["' + m("1.client_record_id") + '"]'
+        routes = []
+        if with_alert:
+            routes.append([with_alert])
+        routes += [
+            [b.twilio("SMS to lead", CFG, "Messages",
+                      {"To": m("1.phone"), "From": m(f"{X}.twilio_from"), "Body": sms_text},
+                      filter=filt("Lead can get SMS", [cond(m("1.sms_ok"), "text:equal", "true")]),
+                      onerror=b.on_fail(CFG, "S3", "lead_sms", **who))],
+            [b.sendgrid("Email to lead", CFG, to=m("1.email"), to_name=m("1.name"),
+                        from_email=m(f"{X}.from_email"), from_name=m(f"{X}.business"),
+                        reply_to=m(f"{X}.owner_email"), subject=m(f"{V}.email_subject"),
+                        text=m(f"{V}.email_body"), html=html,
+                        filter=filt("Lead has email", [cond(m("1.email"), "exist")]),
+                        onerror=b.on_fail(CFG, "S3", "lead_email", **who))],
+            [b.twilio("SMS to contractor", CFG, "Messages",
+                      {"To": m(f"{X}.owner_phone"), "From": m(f"{X}.twilio_from"), "Body": owner_sms},
+                      filter=filt("Contractor phone set", [cond(m(f"{X}.owner_phone"), "exist")]),
+                      onerror=b.on_fail(CFG, "S3", "contractor_sms", **who))],
+            [b.twilio("Urgent call to contractor", CFG, "Calls",
+                      {"To": m(f"{X}.owner_phone"), "From": m(f"{X}.twilio_from"),
+                       "Twiml": "<Response><Say>Urgent new lead for " + m(f"{X}.business") + ". "
+                                + m("1.name") + ". " + m(f"{V}.service_type")
+                                + ". Check your text messages now.</Say></Response>"},
+                      filter=filt("Score over 75 and urgent calls on",
+                                  [cond(m(f"{V}.score"), "number:greater", "75"),
+                                   cond(m(cf("urgent_call")), "text:equal", "true")]),
+                      onerror=b.on_fail(CFG, "S3", "urgent_call", **who))],
+            [b.airtable("Log lead to Airtable", "post", "/Leads", CFG,
+                        body='{"typecast":true,"records":[{"fields":{' + rec + '}}]}',
+                        onerror=b.on_fail(CFG, "S3", "airtable_log", **who))],
+        ]
+        return b.router("Send + notify + log", routes)
+
+    def fallback_vars(filter):
+        return b.setvars("Template (no AI)", {
+            "sms": "Hi " + m(f"{X}.first_name") + ", thanks for contacting " + m(f"{X}.business")
+                   + "! We got your request and will call you " + m(f"{X}.promise")
+                   + ". Need us sooner? Call " + m(f"{X}.booking_phone"),
+            "email_subject": "We got your request - " + m(f"{X}.business"),
+            "email_body": "Hi " + m(f"{X}.first_name") + ", thank you for reaching out to "
+                          + m(f"{X}.business") + ". We received your request about: "
+                          + m("1.service") + ". A member of our team will call you "
+                          + m(f"{X}.promise") + ". If it is urgent, call us at "
+                          + m(f"{X}.booking_phone") + ".",
+            "summary": "AI unavailable - template sent. Request: " + m("1.service") + " "
+                       + m(cut("1.message", 120)),
+            "score": "50", "urgency": "MEDIUM", "service_type": m(cut("1.service", 40)),
+            "ai_used": "false",
+        }, filter=filter)
+
+    ok, bad = claude_ok(A)
+    parse = b.parse_json("Parse AI JSON", ai_text(A), filter=ok,
+                         onerror=[b.resume({"sms_message": ""})])
+    P = parse["id"]
+    good_ai, bad_ai = ai_checks(P)
+    ai_vars = b.setvars("AI messages", {
+        "sms": m(S(cut(f"{P}.sms_message", 240))),
+        "email_subject": m(S(cut(f"{P}.email_subject", 80))),
+        "email_body": m(S(cut(f"{P}.email_body", 1200))),
+        "summary": m(S(cut(f"{P}.contractor_summary", 300))),
+        "score": m(f"{P}.lead_score"), "urgency": m(f"{P}.urgency"),
+        "service_type": m(S(cut(f"{P}.service_type", 40))), "ai_used": "true",
+    }, filter=good_ai)
+    route_ai = [parse, b.router("AI output safe?", [
+        [ai_vars, send_chain(ai_vars["id"])],
+        (lambda v: [v, send_chain(v["id"], b.alert(CFG, "S3", "ai_output_rejected",
+                                                    "AI text failed safety checks; template sent", **who))])(
+            fallback_vars(bad_ai)),
+    ])]
+    fv = fallback_vars(bad)
+    route_fail = [fv, send_chain(fv["id"], b.alert(CFG, "S3", "claude_failed",
+                                                   "Claude call failed; template sent", **who))]
+    flow = [trig, cfg, client, ctx, ai, b.router("Claude ok?", [route_ai, route_fail])]
+    return b.build(flow)
+
+
+# --------------------------------------------------------------------------- S4 follow-up
+def followup():
+    b = Blueprint("LeadLock S4 - 24h Follow-up (schedule: every 60 min)")
+    CFG = 1
+    cfg = b.config()
+    search = b.airtable("Leads due for follow-up", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({status}='Contacted',{follow_up_count}=0,{followup_enabled}='true',"
+                           "DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')>=24,"
+                           "DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<72)",
+        "pageSize": "50"})
+    it = b.iterator("Each lead", m(f"{search['id']}.data.records"))
+    I = it["id"]
+    lf = lambda f: f"{I}.fields.{f}"  # noqa: E731
+    hour = m(f"formatDate(now;H;ifempty({lf('timezone')};America/Chicago))")
+    ctx = b.setvars("Lead context", {
+        "business": m(S(cut(lf("business_name"), 80))),
+        "booking_phone": m(S(cut(lf("booking_phone"), 30))),
+        "first_name": m(S(cut(f"first(split({lf('name')};space))", 40))),
+    }, filter=filt("Outside quiet hours (8am-9pm lead time)",
+                   [cond(hour, "number:greater", "7"), cond(hour, "number:less", "21")]))
+    X = ctx["id"]
+    who = {"email": m(lf("email")), "phone": m(lf("phone")), "client": m(lf("client_id"))}
+    claim = b.airtable("Claim lead (prevents double send)", "patch", "/Leads/" + m(f"{I}.id"), CFG,
+                       body='{"fields":{"status":"Followed Up","follow_up_count":1,'
+                            '"followed_up_at":"' + m("now") + '"}}',
+                       onerror=b.on_fail(CFG, "S4", "claim", **who))
+    system = fill(load("prompts/followup-system.txt"), {
+        "business_name": m(f"{X}.business"), "booking_phone": m(f"{X}.booking_phone")})
+    user = fill(load("prompts/followup-user.txt"), {
+        "name": m(lf("name")), "service": m(lf("service")), "service_type": m(lf("service_type"))})
+    ai = b.claude("Claude: follow-up", CFG, system, user,
+                  json.loads(load("prompts/schemas.json"))["followup"], max_tokens=1000)
+    A = ai["id"]
+
+    def send(V, with_alert=None):
+        sms_text = m(f"{V}.sms") + " - " + m(f"{X}.business") + STOP_FOOTER
+        html = email_html(m(f"{X}.business"), m(f"{V}.email_body"), m(f"{X}.booking_phone"))
+        routes = [[with_alert]] if with_alert else []
+        routes += [
+            [b.twilio("Follow-up SMS", CFG, "Messages",
+                      {"To": m(lf("phone")), "From": m(lf("twilio_from")), "Body": sms_text},
+                      filter=filt("Lead can get SMS", [cond(m(lf("sms_ok")), "text:equal", "true")]),
+                      onerror=b.on_fail(CFG, "S4", "followup_sms", **who))],
+            [b.sendgrid("Follow-up email", CFG, to=m(lf("email")), to_name=m(lf("name")),
+                        from_email=m(lf("from_email")), from_name=m(f"{X}.business"),
+                        reply_to=m(lf("owner_email")), subject=m(f"{V}.email_subject"),
+                        text=m(f"{V}.email_body"), html=html,
+                        filter=filt("Lead has email", [cond(m(lf("email")), "exist")]),
+                        onerror=b.on_fail(CFG, "S4", "followup_email", **who))],
+        ]
+        return b.router("Send follow-up", routes)
+
+    def template(filter):
+        return b.setvars("Template (no AI)", {
+            "sms": "Hi " + m(f"{X}.first_name") + ", just checking in from " + m(f"{X}.business")
+                   + " about your request. Still need help? Reply YES or call "
+                   + m(f"{X}.booking_phone"),
+            "email_subject": "Still need help? - " + m(f"{X}.business"),
+            "email_body": "Hi " + m(f"{X}.first_name") + ", we wanted to check in about your "
+                          "request. If you still need help, reply to this email or call us at "
+                          + m(f"{X}.booking_phone") + ".",
+        }, filter=filter)
+
+    ok, bad = claude_ok(A)
+    parse = b.parse_json("Parse AI JSON", ai_text(A), filter=ok,
+                         onerror=[b.resume({"sms_message": ""})])
+    P = parse["id"]
+    good_ai, bad_ai = ai_checks(P)
+    ai_vars = b.setvars("AI follow-up", {
+        "sms": m(S(cut(f"{P}.sms_message", 220))),
+        "email_subject": m(S(cut(f"{P}.email_subject", 80))),
+        "email_body": m(S(cut(f"{P}.email_body", 800))),
+    }, filter=good_ai)
+    t1 = template(bad_ai)
+    t2 = template(bad)
+    flow = [cfg, search, it, ctx, claim, ai, b.router("Claude ok?", [
+        [parse, b.router("AI output safe?", [
+            [ai_vars, send(ai_vars["id"])],
+            [t1, send(t1["id"], b.alert(CFG, "S4", "ai_output_rejected",
+                                        "AI follow-up failed checks; template sent", **who))],
+        ])],
+        [t2, send(t2["id"], b.alert(CFG, "S4", "claude_failed",
+                                    "Claude follow-up failed; template sent", **who))],
+    ])]
+    return b.build(flow, instant=False)
+
+
+# --------------------------------------------------------------------------- S5 replies
+def replies():
+    b = Blueprint("LeadLock S5 - Inbound SMS Replies")
+    CFG = 2
+    trig = b.webhook("Twilio incoming SMS")
+    cfg = b.config()
+    v = b.setvars("Clean reply", {
+        "from": "+" + m(r"replace(1.From;/\D/g;emptystring)"),
+        "to": "+" + m(r"replace(1.To;/\D/g;emptystring)"),
+        "body": m(S(cut("1.Body", 600))),
+        "word": m(r"lower(replace(1.Body;/[^A-Za-z]/g;emptystring))"),
+    }, filter=filt("Request is from Twilio (secret token)",
+                   [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
+    lead = b.airtable("Find lead by phone", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to") + "')",
+        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"})
+    Ld = lead["id"]
+    found = cond(m(f"length({Ld}.data.records)"), "number:greater", "0")
+    none = cond(m(f"length({Ld}.data.records)"), "number:equal", "0")
+    stop = r"^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+    rec = f"{Ld}.data.records[1]"
+    status = m(f"{rec}.fields.status")
+    patch = lambda label, fields, flt: b.airtable(  # noqa: E731
+        label, "patch", "/Leads/" + m(f"{rec}.id"), CFG,
+        body='{"fields":{' + fields + '}}', filter=flt,
+        onerror=b.on_fail(CFG, "S5", "update_lead", phone=m("3.from")))
+    reply_fields = '"last_reply":"' + m("3.body") + '","replied_at":"' + m("now") + '"'
+    owner_sms = ("Reply from " + m(f"{rec}.fields.name") + " (" + m("3.from") + "): " + m("3.body"))
+    unknown_client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
+        "filterByFormula": "{twilio_from}='" + m("3.to") + "'", "maxRecords": "1"},
+        filter=filt("Unknown sender, not STOP", [none, cond(m("3.word"), "text:notpattern", stop)]))
+    U = unknown_client["id"]
+    routes = [
+        [patch("Mark Opted Out", '"status":"Opted Out",' + reply_fields,
+               filt("Lead sent STOP", [found, cond(m("3.word"), "text:pattern", stop)]))],
+        [patch("Mark Replied", '"status":"Replied",' + reply_fields,
+               filt("Lead replied (was waiting)", [found, cond(m("3.word"), "text:notpattern", stop),
+                                                   cond(status, "text:pattern", "^(Contacted|Followed Up)$")]))],
+        [patch("Save reply", reply_fields,
+               filt("Lead replied (already handled)", [found, cond(m("3.word"), "text:notpattern", stop),
+                                                       cond(status, "text:notpattern", "^(Contacted|Followed Up)$")]))],
+        [b.twilio("Forward reply to contractor", CFG, "Messages",
+                  {"To": m(f"{rec}.fields.owner_phone"), "From": m("3.to"), "Body": owner_sms},
+                  filter=filt("Lead found", [found, cond(m("3.word"), "text:notpattern", stop)]),
+                  onerror=b.on_fail(CFG, "S5", "forward_reply", phone=m("3.from")))],
+        [unknown_client, b.twilio(
+            "Forward unknown text to contractor", CFG, "Messages",
+            {"To": m(f"{U}.data.records[1].fields.owner_phone"), "From": m("3.to"),
+             "Body": "Text from unknown number " + m("3.from") + ": " + m("3.body")},
+            filter=filt("Client found", [cond(m(f"length({U}.data.records)"), "number:greater", "0")]),
+            onerror=b.on_fail(CFG, "S5", "forward_unknown", phone=m("3.from")))],
+        [b.respond("Reply to Twilio", "<Response></Response>", "text/xml")],
+    ]
+    return b.build([trig, cfg, v, lead, b.router("What kind of reply?", routes)])
+
+
+# --------------------------------------------------------------------------- S6 error alert
+def error_alert():
+    b = Blueprint("LeadLock S6 - Error Alert")
+    CFG = 2
+    trig = b.webhook("Error report (internal)")
+    cfg = b.config()
+    v = b.setvars("Clean report", {
+        "scenario": m(S(cut("1.scenario", 40))), "step": m(S(cut("1.step", 60))),
+        "detail": m(S(cut("1.detail", 500))), "lead_email": m(S(cut("1.lead_email", 120))),
+        "lead_phone": m(S(cut("1.lead_phone", 20))), "client_id": m(S(cut("1.client_id", 40))),
+    }, filter=filt("Authorized internal call",
+                   [cond(m("1.auth"), "text:equal", m(f"{CFG}.internal_key"))]))
+    text = ("LeadLock problem in " + m("3.scenario") + " / " + m("3.step") + ": " + m("3.detail")
+            + " | client " + m("3.client_id") + " | lead " + m("3.lead_email") + " " + m("3.lead_phone"))
+    routes = [
+        [b.airtable("Log to Errors table", "post", "/Errors", CFG,
+                    body='{"records":[{"fields":{"scenario":"' + m("3.scenario") + '","step":"'
+                         + m("3.step") + '","detail":"' + m("3.detail") + '","lead_email":"'
+                         + m("3.lead_email") + '","lead_phone":"' + m("3.lead_phone")
+                         + '","client_id":"' + m("3.client_id") + '"}}]}',
+                    onerror=[b.ignore()])],
+        [b.twilio("SMS to owner", CFG, "Messages",
+                  {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
+                  onerror=[b.ignore()])],
+        [b.sendgrid("Email to owner", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+                    from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Alerts",
+                    reply_to=m(f"{CFG}.owner_email"), subject="LeadLock problem: " + m("3.step"),
+                    text=text, html=text, onerror=[b.ignore()])],
+    ]
+    return b.build([trig, cfg, v, b.router("Notify", routes)])
+
+
+# --------------------------------------------------------------------------- validation
+REF = re.compile(r"(?<![\w.])(\d+)\.(?=[A-Za-z_])")
+
+
+def strings(obj):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from strings(v)
+
+
+def validate(bp) -> list[str]:
+    errors, seen = [], set()
+
+    def check_refs(obj, known, where):
+        for s in strings(obj):
+            rest = re.sub(r"\{\{.*?\}\}", "", s, flags=re.S)
+            if "{{" in rest or "}}}" in s:
+                errors.append(f"{where}: ambiguous braces in {s[:60]!r}")
+            for expr in re.findall(r"\{\{(.*?)\}\}", s, flags=re.S):
+                for n in REF.findall(expr):
+                    if int(n) not in known:
+                        errors.append(f"{where}: reference to module {n} not on this path")
+
+    def walk(flow, known):
+        known = set(known)
+        for d in flow:
+            if d["id"] in seen:
+                errors.append(f"duplicate id {d['id']}")
+            seen.add(d["id"])
+            label = f"module {d['id']} ({d['metadata']['designer'].get('name', d['module'])})"
+            check_refs(d.get("filter"), known, label + " filter")
+            check_refs(d.get("mapper"), known, label)
+            for h in d.get("onerror", []):
+                seen.add(h["id"])
+                check_refs(h.get("mapper"), known, f"error handler {h['id']}")
+            if d["module"] == "http:ActionSendData" and d["mapper"].get("bodyType") == "raw":
+                body = re.sub(r"\{\{.*?\}\}", "0", d["mapper"]["data"], flags=re.S)
+                try:
+                    json.loads(body)
+                except json.JSONDecodeError as e:
+                    errors.append(f"{label}: JSON body invalid ({e})")
+            known.add(d["id"])
+            for r in d.get("routes", []):
+                walk(r["flow"], known)
+
+    walk(bp["flow"], set())
+    return errors
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    builds = {
+        "S1-web-intake.json": intake("LeadLock S1 - Website Intake", fb=False),
+        "S2-facebook-intake.json": intake("LeadLock S2 - Facebook Lead Ads Intake", fb=True),
+        "S3-process-lead.json": process_lead(),
+        "S4-followup-24h.json": followup(),
+        "S5-sms-replies.json": replies(),
+        "S6-error-alert.json": error_alert(),
+    }
+    failed = False
+    for fname, bp in builds.items():
+        errs = validate(bp)
+        n = sum(1 for _ in _iter_modules(bp["flow"]))
+        status = "OK" if not errs else "FAIL"
+        print(f"{status:4}  {fname:26} {n:3} modules")
+        for e in errs:
+            print("      -", e)
+        failed |= bool(errs)
+        (OUT / fname).write_text(json.dumps(bp, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    sys.exit(1 if failed else 0)
+
+
+def _iter_modules(flow):
+    for d in flow:
+        yield d
+        yield from d.get("onerror", [])
+        for r in d.get("routes", []):
+            yield from _iter_modules(r["flow"])
+
+
+if __name__ == "__main__":
+    main()

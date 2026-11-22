@@ -3,9 +3,13 @@
 // =============================================================
 
 // -----------------------------------------------------------------
-// EDIT ME: Make.com webhook that receives contact form submissions.
+// EDIT ME: LeadLock S1 (Website Intake) webhook and this site's client_id
+// from the Airtable Clients table. See automation/leadlock/SETUP.md.
+// The webhook URL is public by design: S1 verifies the Turnstile token,
+// the client_id and the phone number before anything is sent or billed.
 // -----------------------------------------------------------------
 const WEBHOOK_URL = "https://hook.us2.make.com/v81x9ipidf4uemcairdjwes60tvqkc4e";
+const CLIENT_ID = "firstminutereply";
 
 document.addEventListener("DOMContentLoaded", () => {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -149,12 +153,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const submitBtn = document.getElementById("contactSubmit");
   const successMsg = document.getElementById("formSuccess");
   const errorMsg = document.getElementById("formError");
+  const defaultErrorText = errorMsg.textContent;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     successMsg.classList.remove("is-visible");
     errorMsg.classList.remove("is-visible");
+    errorMsg.textContent = defaultErrorText;
 
     // Honeypot: bots fill hidden fields, real users never see them.
     const honeypot = form.querySelector("#companyWebsite");
@@ -169,13 +175,31 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const tokenField = form.querySelector("[name='cf-turnstile-response']");
+    const turnstileToken = tokenField ? tokenField.value : "";
+    if (!turnstileToken) {
+      errorMsg.textContent = "Please complete the quick “I’m human” check above the button, then submit again.";
+      errorMsg.classList.add("is-visible");
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const consentText = document.getElementById("consentText");
+
     const payload = {
+      client_id: CLIENT_ID,
       name: form.name.value.trim(),
       email: form.email.value.trim(),
       phone: form.phone.value.trim(),
+      zip: form.zip ? form.zip.value.trim() : "",
       service: form.service.value,
       message: form.message.value.trim(),
       business: form.business.value.trim(),
+      consent: form.consent.checked,
+      consent_text: consentText ? consentText.textContent.trim() : "",
+      campaign: params.get("utm_campaign") || params.get("utm_source") || "",
+      companyWebsite: honeypot ? honeypot.value : "",
+      turnstile_token: turnstileToken,
     };
 
     submitBtn.disabled = true;
@@ -200,6 +224,8 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = "Get a Free Consultation";
+      // A Turnstile token works once; get a fresh one for any retry.
+      if (window.turnstile) window.turnstile.reset("#turnstileWidget");
     }
   });
 

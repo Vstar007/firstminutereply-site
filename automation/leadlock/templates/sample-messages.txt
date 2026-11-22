@@ -1,0 +1,16 @@
+Sample messages for the Twilio A2P 10DLC campaign registration (use case: Customer Care).
+Replace the business name and number with the contractor's when registering.
+
+1) First reply (sent seconds after the lead submits the form)
+Hi Mike, thanks for reaching out about your AC not cooling. Our team will call you within 15 minutes. If it's urgent, call (512) 555-0100. - Austin Air & Plumbing. Reply STOP to opt out.
+
+2) Follow-up (sent once, 24 hours later, only if the lead has not replied)
+Hi Mike, just checking in from Austin Air & Plumbing about your AC. Still need help? Reply YES or call (512) 555-0100 - Austin Air & Plumbing. Reply STOP to opt out.
+
+3) Fallback first reply (used if the AI is unavailable)
+Hi Mike, thanks for contacting Austin Air & Plumbing! We got your request and will call you within 15 minutes. Need us sooner? Call (512) 555-0100 - Austin Air & Plumbing. Reply STOP to opt out.
+
+How consent is collected:
+The lead submits a service request form on the contractor's website and ticks an unchecked box reading:
+"I agree to receive text messages from <Business> about my request. Msg & data rates may apply. Msg frequency varies. Reply STOP to opt out, HELP for help. Consent is not a condition of purchase."
+The consent wording and timestamp are stored with each lead record.

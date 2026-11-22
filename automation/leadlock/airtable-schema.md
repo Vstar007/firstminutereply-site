@@ -1,0 +1,77 @@
+# Airtable base: `LeadLock`
+
+One base serves every contractor. Field names are case-sensitive and must match exactly; the Make blueprints address them by name. The scenarios write with `typecast: true`, so single-select options are created automatically the first time they are used.
+
+## Table `Clients` (one row per contractor)
+
+| Field | Type | Example | Used by |
+|---|---|---|---|
+| `client_id` | Single line text (primary) | `austin-air` | Form snippet, S1, S2 lookup. Lowercase letters, digits and `-` only |
+| `business_name` | Single line text | `Austin Air & Plumbing` | Messages, email sender name |
+| `trade` | Single line text | `HVAC and plumbing` | AI prompt |
+| `city` | Single line text | `Austin, TX` | AI prompt |
+| `owner_name` | Single line text | `Dana` | Contractor alerts |
+| `owner_phone` | Phone | `+15125550100` | Contractor SMS / urgent call (E.164) |
+| `owner_email` | Email | `dana@austinair.com` | Reply-to on lead emails |
+| `twilio_from` | Single line text | `+15125550199` | Sender number; also how S5 finds the client for an inbound text (E.164) |
+| `from_email` | Email | `service@austinair.com` | SendGrid sender (must be a verified sender/domain) |
+| `booking_phone` | Single line text | `(512) 555-0100` | Shown to leads in messages |
+| `response_promise` | Single line text | `within 15 minutes` | What the first text promises. Keep it honest |
+| `timezone` | Single line text | `America/Chicago` | Quiet hours for follow-ups (IANA name) |
+| `urgent_call` | Checkbox | ✓ | Score > 75 also places a phone call to the owner |
+| `followup_enabled` | Checkbox | ✓ | S4 sends the 24h follow-up |
+| `active` | Checkbox | ✓ | Unchecked = leads are ignored (paused or cancelled client) |
+
+## Table `Leads` (one row per captured lead)
+
+The scenarios copy the client's details onto each lead, so S4 and S5 can work from the lead row alone.
+
+| Field | Type | Written by |
+|---|---|---|
+| `name` | Single line text (primary) | S3 |
+| `phone` | Single line text | S3 (E.164, or blank if invalid) |
+| `email` | Email | S3 |
+| `service` | Long text | S3: what the lead asked for |
+| `message` | Long text | S3 |
+| `zip` | Single line text | S3 |
+| `source` | Single select: `website`, `facebook_ad` | S3 |
+| `campaign` | Single line text | S3 (UTM campaign or ad name) |
+| `client_id` | Single line text | S3 |
+| `client` | Link to `Clients` | S3 |
+| `business_name`, `twilio_from`, `owner_phone`, `owner_email`, `from_email`, `booking_phone`, `timezone` | Single line text | S3 (copied from Clients) |
+| `status` | Single select: `Contacted`, `Replied`, `Followed Up`, `Booked`, `Dead`, `Opted Out` | S3, S4, S5, or you by hand |
+| `lead_score` | Number (integer) | S3 |
+| `urgency` | Single select: `HIGH`, `MEDIUM`, `LOW` | S3 |
+| `service_type` | Single line text | S3 |
+| `contractor_summary` | Long text | S3 |
+| `sms_text` | Long text | S3: exact first SMS sent (audit trail) |
+| `email_subject` | Single line text | S3 |
+| `ai_used` | Single line text (`true`/`false`) | S3: `false` means the safe template was sent |
+| `sms_ok` | Single line text (`true`/`false`) | S3: valid mobile number and SMS consent given |
+| `consent_text` | Long text | S3: the consent wording the lead agreed to |
+| `consent_at` | Single line text | S3 (ISO time) |
+| `dedupe_key` | Single line text | S3 |
+| `followup_enabled` | Single line text (`true` or blank) | S3 (copied from Clients) |
+| `follow_up_count` | Number (integer) | S3 sets 0, S4 sets 1 |
+| `followed_up_at` | Single line text | S4 |
+| `last_reply` | Long text | S5 |
+| `replied_at` | Single line text | S5 |
+| `created_at` | Created time | Airtable |
+
+## Table `Errors`
+
+| Field | Type |
+|---|---|
+| `scenario` | Single line text (primary) |
+| `step` | Single line text |
+| `detail` | Long text |
+| `lead_email` | Single line text |
+| `lead_phone` | Single line text |
+| `client_id` | Single line text |
+| `created_at` | Created time |
+
+## Views worth adding (optional)
+
+- **Leads → Needs a call:** status = `Contacted` or `Followed Up`, sorted by `lead_score` descending.
+- **Leads → AI fallback used:** `ai_used` = `false`. Check these weekly.
+- **Errors → Last 7 days.**

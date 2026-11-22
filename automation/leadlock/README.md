@@ -1,0 +1,60 @@
+# LeadLock: instant lead response for HVAC and plumbing contractors
+
+LeadLock captures every lead from a contractor's website form or Facebook/Instagram Lead Ads. Within 60 seconds it texts and emails the lead with an AI-written reply. It alerts the contractor (and phones them for urgent jobs), logs everything in Airtable, and sends one follow-up 24 hours later if the lead hasn't replied. It runs on Make.com, with Claude, Twilio, SendGrid and Airtable.
+
+Setup steps: [SETUP.md](SETUP.md). Data model: [airtable-schema.md](airtable-schema.md).
+
+## How it flows
+
+```
+Website form ──▶ S1 Website Intake ──┐
+FB Lead Ads ───▶ S2 Facebook Intake ─┼──▶ S3 Process Lead ──▶ SMS + email to lead
+                                     │     (Claude scores      ──▶ SMS to contractor (+ call if score > 75)
+                                     │      and writes)        ──▶ Airtable Leads row
+Lead texts back ▶ S5 SMS Replies ────┘
+Every hour ──────▶ S4 24h Follow-up ──▶ Claude follow-up ──▶ SMS + email ──▶ status = Followed Up
+Any failure ─────▶ S6 Error Alert ──▶ owner SMS + email + Airtable Errors row
+```
+
+| Scenario | Trigger | What it does | If it fails |
+|---|---|---|---|
+| S1 Website Intake | Webhook (public, called by the form) | Drops bots (honeypot, Cloudflare Turnstile), unknown or paused clients, and duplicates within 10 minutes. Checks the phone number is a real mobile with Twilio Lookup. Hands the clean lead to S3 | Leads from the website stop arriving. The site still shows success, so watch Make's run history |
+| S2 Facebook Intake | Facebook Lead Ads "Watch leads" (ships as a test webhook) | Same checks as S1 without Turnstile, then hands off to S3 | Ad leads stop arriving |
+| S3 Process Lead | Internal webhook (secret key) | Claude scores the lead and writes the SMS, email and contractor summary. Messages are checked, then sent. A ready-made template is used if Claude fails or its text fails the checks. The lead is logged | Each failed step reports to S6. The other steps still run |
+| S4 24h Follow-up | Schedule, every 60 minutes | Finds leads still `Contacted` 24–72h after arrival, outside quiet hours (8am–9pm in the lead's time zone). Marks each `Followed Up` before sending, so nobody gets two | Follow-ups stop. Leads stay `Contacted` and will be picked up on the next healthy run |
+| S5 SMS Replies | Twilio incoming-message webhook (secret token) | Marks the lead `Replied` (or `Opted Out` on STOP) so no follow-up goes out, and forwards the reply to the contractor | Replies aren't forwarded and follow-ups may go to people who replied |
+| S6 Error Alert | Internal webhook (secret key) | Logs the problem and texts and emails the system owner | Silent failures. Make also emails you when a scenario errors |
+
+Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email in the `fmr_config` data store).
+
+## Security model
+
+- **No secrets in code or blueprints.** Every key lives in the Make data store `fmr_config`, which is encrypted at rest and visible only to your Make team. The website holds only the public S1 webhook URL, a public `client_id` and the public Turnstile site key.
+- **The public entry point is S1 only.** It verifies a Cloudflare Turnstile token server-side before any paid call, and it checks the client is active and the lead isn't a duplicate. Nothing gets texted until Twilio Lookup confirms a mobile number and the lead has ticked the SMS consent box.
+- **Internal webhooks (S3, S6) need `internal_key`.** S5 needs `twilio_inbound_token` in its URL. Requests without them are dropped at the first filter.
+- **Prompt-injection defense.**
+  - Lead text is cleaned (quotes, backslashes, `<` `>` and control characters removed) and capped in length.
+  - It is passed to Claude inside `<lead_data>` tags, under a fixed instruction to treat it as data.
+  - Claude must answer in a fixed JSON schema (structured outputs).
+  - The result is checked before sending (no links, length limits), and the template goes out if anything fails.
+- **Compliance.** SMS goes only to leads who ticked consent; the consent wording and time are stored per lead. Every SMS ends with "Reply STOP to opt out." STOP replies mark the lead `Opted Out`, and Twilio blocks further texts.
+
+## Cost and capacity
+
+| Item | Estimate |
+|---|---|
+| Make operations | About 12 per website lead in S1, 15 in S3 and 10 in S4. Make Core (10,000 ops/mo) handles roughly 250 leads/month plus the hourly S4 schedule |
+| Claude (`claude-sonnet-5-5`, low effort) | About 1.5k input + 400 output tokens per lead, well under $0.01 |
+| Twilio | Lookup with line type about $0.008, plus 2–4 SMS segments per lead |
+
+## Editing the scenarios
+
+The blueprints are generated, so don't hand-edit the JSON files:
+
+1. Change [`build_blueprints.py`](build_blueprints.py), or a prompt in [`prompts/`](prompts) or [`templates/`](templates).
+2. Run `python automation/leadlock/build_blueprints.py`. It also checks every module reference, mapping and JSON body.
+3. Re-import the changed scenario.
+
+Prompt edits can also be made directly in the Claude HTTP module in Make, but they'll be overwritten by the next import.
+
+Tests: [`scripts/leadlock_test.py`](../../scripts/leadlock_test.py) (see SETUP.md, step 9).

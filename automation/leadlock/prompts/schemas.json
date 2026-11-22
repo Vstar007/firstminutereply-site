@@ -1,0 +1,26 @@
+{
+  "initial": {
+    "type": "object",
+    "properties": {
+      "lead_score": { "type": "integer" },
+      "urgency": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+      "service_type": { "type": "string" },
+      "sms_message": { "type": "string" },
+      "email_subject": { "type": "string" },
+      "email_body": { "type": "string" },
+      "contractor_summary": { "type": "string" }
+    },
+    "required": ["lead_score", "urgency", "service_type", "sms_message", "email_subject", "email_body", "contractor_summary"],
+    "additionalProperties": false
+  },
+  "followup": {
+    "type": "object",
+    "properties": {
+      "sms_message": { "type": "string" },
+      "email_subject": { "type": "string" },
+      "email_body": { "type": "string" }
+    },
+    "required": ["sms_message", "email_subject", "email_body"],
+    "additionalProperties": false
+  }
+}

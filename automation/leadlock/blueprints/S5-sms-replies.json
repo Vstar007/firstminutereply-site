@@ -1,0 +1,841 @@
+{
+  "name": "LeadLock S5 - Inbound SMS Replies",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": null,
+        "maxResults": 1
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Twilio incoming SMS"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "from",
+            "value": "+{{replace(1.From;/\\D/g;emptystring)}}"
+          },
+          {
+            "name": "to",
+            "value": "+{{replace(1.To;/\\D/g;emptystring)}}"
+          },
+          {
+            "name": "body",
+            "value": "{{replace(replace(substring(1.Body;0;600);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+          },
+          {
+            "name": "word",
+            "value": "{{lower(replace(1.Body;/[^A-Za-z]/g;emptystring))}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Clean reply"
+        }
+      },
+      "filter": {
+        "name": "Request is from Twilio (secret token)",
+        "conditions": [
+          [
+            {
+              "a": "{{1.token}}",
+              "o": "text:equal",
+              "b": "{{2.twilio_inbound_token}}"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}')"
+          },
+          {
+            "name": "sort[0][field]",
+            "value": "created_at"
+          },
+          {
+            "name": "sort[0][direction]",
+            "value": "desc"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Find lead by phone"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "What kind of reply?"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
+                "serializeUrl": false,
+                "method": "patch",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{2.airtable_token}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"fields\":{\"status\":\"Opted Out\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 0,
+                  "name": "Mark Opted Out"
+                }
+              },
+              "filter": {
+                "name": "Lead sent STOP",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.word}}",
+                      "o": "text:pattern",
+                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 6,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1500,
+                      "y": 200,
+                      "name": "Alert S6: update_lead"
+                    }
+                  }
+                },
+                {
+                  "id": 7,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 200
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 11,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
+                "serializeUrl": false,
+                "method": "patch",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{2.airtable_token}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"fields\":{\"status\":\"Replied\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 400,
+                  "name": "Mark Replied"
+                }
+              },
+              "filter": {
+                "name": "Lead replied (was waiting)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.word}}",
+                      "o": "text:notpattern",
+                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                    },
+                    {
+                      "a": "{{4.data.records[1].fields.status}}",
+                      "o": "text:pattern",
+                      "b": "^(Contacted|Followed Up)$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 9,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1500,
+                      "y": 600,
+                      "name": "Alert S6: update_lead"
+                    }
+                  }
+                },
+                {
+                  "id": 10,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 14,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
+                "serializeUrl": false,
+                "method": "patch",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{2.airtable_token}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"fields\":{\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 800,
+                  "name": "Save reply"
+                }
+              },
+              "filter": {
+                "name": "Lead replied (already handled)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.word}}",
+                      "o": "text:notpattern",
+                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                    },
+                    {
+                      "a": "{{4.data.records[1].fields.status}}",
+                      "o": "text:notpattern",
+                      "b": "^(Contacted|Followed Up)$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 12,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1500,
+                      "y": 1000,
+                      "name": "Alert S6: update_lead"
+                    }
+                  }
+                },
+                {
+                  "id": 13,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 17,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "{{2.twilio_sid}}",
+                "authPass": "{{2.twilio_token}}",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "x_www_form_urlencoded",
+                "fields": [
+                  {
+                    "key": "To",
+                    "value": "{{4.data.records[1].fields.owner_phone}}"
+                  },
+                  {
+                    "key": "From",
+                    "value": "{{3.to}}"
+                  },
+                  {
+                    "key": "Body",
+                    "value": "Reply from {{4.data.records[1].fields.name}} ({{3.from}}): {{3.body}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 1200,
+                  "name": "Forward reply to contractor"
+                }
+              },
+              "filter": {
+                "name": "Lead found",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.word}}",
+                      "o": "text:notpattern",
+                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 15,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_reply\",\"detail\":\"forward_reply failed\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1500,
+                      "y": 1400,
+                      "name": "Alert S6: forward_reply"
+                    }
+                  }
+                },
+                {
+                  "id": 16,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 1400
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{2.airtable_token}}"
+                  }
+                ],
+                "qs": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "{twilio_from}='{{3.to}}'"
+                  },
+                  {
+                    "name": "maxRecords",
+                    "value": "1"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 1600,
+                  "name": "Find client by number"
+                }
+              },
+              "filter": {
+                "name": "Unknown sender, not STOP",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.word}}",
+                      "o": "text:notpattern",
+                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 20,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "{{2.twilio_sid}}",
+                "authPass": "{{2.twilio_token}}",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "x_www_form_urlencoded",
+                "fields": [
+                  {
+                    "key": "To",
+                    "value": "{{5.data.records[1].fields.owner_phone}}"
+                  },
+                  {
+                    "key": "From",
+                    "value": "{{3.to}}"
+                  },
+                  {
+                    "key": "Body",
+                    "value": "Text from unknown number {{3.from}}: {{3.body}}"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 1600,
+                  "name": "Forward unknown text to contractor"
+                }
+              },
+              "filter": {
+                "name": "Client found",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(5.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 18,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_unknown\",\"detail\":\"forward_unknown failed\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 1800,
+                      "name": "Alert S6: forward_unknown"
+                    }
+                  }
+                },
+                {
+                  "id": 19,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 1800
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 21,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "<Response></Response>",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/xml"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 2000,
+                  "name": "Reply to Twilio"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

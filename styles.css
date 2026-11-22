@@ -727,6 +727,24 @@ h2.section-title {
 }
 .consent-text a { color: var(--orange-dark); text-decoration: underline; }
 
+.consent-check {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  margin-bottom: 1.1rem;
+  cursor: pointer;
+}
+.consent-check input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.2rem;
+  accent-color: var(--orange);
+}
+.consent-check .consent-text { margin-top: 0; }
+
+.cf-turnstile { margin-bottom: 1.1rem; min-height: 65px; }
+
 .form-msg {
   margin-top: 1.1rem;
   padding: 0.9rem 1.1rem;

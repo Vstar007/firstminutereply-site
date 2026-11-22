@@ -1,0 +1,7 @@
+<lead_data>
+Name: <<name>>
+Service requested: <<service>>
+Details: <<message>>
+ZIP code: <<zip>>
+Came from: <<source>> <<campaign>>
+</lead_data>
