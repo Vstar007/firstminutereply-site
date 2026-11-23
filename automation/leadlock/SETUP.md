@@ -12,6 +12,21 @@ Your `AI-Business` folder has API keys saved as plain `.txt` files (Claude, Send
 
 The new keys go into Make in step 3 below.
 
+## 0b. Review existing subscriptions before you buy anything
+
+Open `AI-Business\LeadLock_Cost_Tracker.xlsx` and go to its **Subscriptions** sheet. It lists every service you've already signed up for. Work through each row: set Keep, Cancel or Update, fill in the renewal or trial-end date, and mark Done. The rows that matter most for LeadLock:
+
+| Service | Action |
+|---|---|
+| Twilio A2P campaign | **Rejected, so resubmit.** Use the new consent checkbox wording and [`templates/sample-messages.txt`](templates/sample-messages.txt). No real texts go out until it's approved |
+| Twilio number (719) 301-2546 | **Keep.** Reuse it as FirstMinuteReply's `twilio_from` (step 6) instead of buying a new one |
+| Make.com Core trial | **Update.** Fill in the trial end date and start paying ($29/mo) only when you're ready to go live |
+| Namecheap Private Email | **Check.** The trial converted on 2026-08-17; keep or cancel it |
+| Claude, SendGrid and Airtable keys | **Update.** Replace them (step 0) |
+| Old Make scenario (webhook `v81x9…`) | **Cancel.** Delete it after the new S1 is live (step 10) |
+
+Log every new charge in the tracker's Expenses sheet the same day you pay it, and planned LeadLock costs in its **LeadLock build** sheet.
+
 ## 1. Accounts
 
 | Service | What you need | Notes |
