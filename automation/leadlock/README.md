@@ -14,6 +14,7 @@ FB Lead Ads ───▶ S2 Facebook Intake ─┼──▶ S3 Process Lead ─�
 Lead texts back ▶ S5 SMS Replies ────┘
 Every hour ──────▶ S4 24h Follow-up ──▶ Claude follow-up ──▶ SMS + email ──▶ status = Followed Up
 Any failure ─────▶ S6 Error Alert ──▶ owner SMS + email + Airtable Errors row
+Daily ───────────▶ S10 Data Retention (delete old rows) · S11 Health Check (test lead + report)
 ```
 
 | Scenario | Trigger | What it does | If it fails |
@@ -24,19 +25,23 @@ Any failure ─────▶ S6 Error Alert ──▶ owner SMS + email + Airt
 | S4 24h Follow-up | Schedule, every 60 minutes | Finds leads still `Contacted` 24–72h after arrival, outside quiet hours (8am–9pm in the lead's time zone). Marks each `Followed Up` before sending, so nobody gets two | Follow-ups stop. Leads stay `Contacted` and will be picked up on the next healthy run |
 | S5 SMS Replies | Twilio incoming-message webhook (secret token) | Marks the lead `Replied` (or `Opted Out` on STOP) so no follow-up goes out, and forwards the reply to the contractor | Replies aren't forwarded and follow-ups may go to people who replied |
 | S6 Error Alert | Internal webhook (secret key) | Logs the problem and texts and emails the system owner | Silent failures. Make also emails you when a scenario errors |
+| S10 Data Retention | Schedule, daily | Deletes Leads older than 18 months and Errors older than 90 days, as the privacy policy promises | Old personal data piles up past the stated retention |
+| S11 Daily Health Check | Schedule, daily 8:00 | Sends a test lead through S3 and confirms it reached Airtable. Counts the last 24h of errors, emails you a daily report (texts you on problems), and texts you when a watched client goes quiet | You stop hearing that the system is healthy. A missing daily email is itself the alarm |
 
 Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email in the `fmr_config` data store).
 
 ## Security model
 
 - **No secrets in code or blueprints.** Every key lives in the Make data store `fmr_config`, which is encrypted at rest and visible only to your Make team. The website holds only the public S1 webhook URL, a public `client_id` and the public Turnstile site key.
-- **The public entry point is S1 only.** It verifies a Cloudflare Turnstile token server-side before any paid call, and it checks the client is active and the lead isn't a duplicate. Nothing gets texted until Twilio Lookup confirms a mobile number and the lead has ticked the SMS consent box.
+- **The public entry point is S1 only.** It first checks the client is active. It then verifies the Cloudflare Turnstile token server-side, confirms the token came from one of the client's own websites (`form_hosts`), and rejects duplicates. Past the client's `daily_cap` it stops texting and alerts you. Nothing gets texted until Twilio Lookup confirms a mobile number and the lead has ticked the SMS consent box.
 - **Internal webhooks (S3, S6) need `internal_key`.** S5 needs `twilio_inbound_token` in its URL. Requests without them are dropped at the first filter.
 - **Prompt-injection defense.**
   - Lead text is cleaned (quotes, backslashes, `<` `>` and control characters removed) and capped in length.
   - It is passed to Claude inside `<lead_data>` tags, under a fixed instruction to treat it as data.
   - Claude must answer in a fixed JSON schema (structured outputs).
   - The result is checked before sending (no links, length limits), and the template goes out if anything fails.
+- **Account hardening (SETUP step 0a).** Two-factor login everywhere, Twilio texting limited to the US and Canada, a revocable Twilio API key instead of the main Auth Token, and spending limits on Twilio and Anthropic.
+- **No silent failures.** A failed text or email is retried 3 times, 15 minutes apart (incomplete executions), and S6 alerts you. S11 runs an end-to-end test every morning.
 - **Compliance.** SMS goes only to leads who ticked consent; the consent wording and time are stored per lead. Every SMS ends with "Reply STOP to opt out." STOP replies mark the lead `Opted Out`, and Twilio blocks further texts.
 
 ## Cost and capacity

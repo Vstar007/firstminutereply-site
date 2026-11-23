@@ -75,6 +75,11 @@ def fill(template: str, values: dict[str, str]) -> str:
     return re.sub(r"<<(\w+)>>", rep, template)
 
 
+def twilio_auth(cfg) -> tuple[str, str]:
+    """Twilio REST auth with a revocable API key (not the account's main Auth Token)."""
+    return (m(f"{cfg}.twilio_api_key"), m(f"{cfg}.twilio_api_secret"))
+
+
 def jstr(text: str) -> str:
     """JSON-escape literal text for a raw JSON body, keeping {{ }} mappings intact."""
     return json.dumps(text, ensure_ascii=False)[1:-1]
@@ -174,8 +179,7 @@ class Blueprint:
         return self.http(label,
                          "https://api.twilio.com/2010-04-01/Accounts/"
                          + m(f"{cfg}.twilio_sid") + f"/{resource}.json",
-                         "post", form=form,
-                         basic=(m(f"{cfg}.twilio_sid"), m(f"{cfg}.twilio_token")), **kw)
+                         "post", form=form, basic=twilio_auth(cfg), **kw)
 
     def sendgrid(self, label, cfg, *, to, to_name, from_email, from_name, reply_to,
                  subject, text, html, **kw):
@@ -202,8 +206,18 @@ class Blueprint:
                          json_body=body, timeout="10")
 
     def on_fail(self, cfg, scenario, step, **who):
-        """Error handler: report to S6, then skip this route without stopping the run."""
-        return [self.alert(cfg, scenario, step, f"{step} failed", **who), self.ignore()]
+        """Error handler: report to S6, then park the run and retry it automatically.
+
+        Break stores the run as an incomplete execution (scenario setting dlq=true) and
+        retries the failed module 3 times, 15 minutes apart, so a brief Twilio/SendGrid/
+        Airtable outage delays the message instead of losing it.
+        """
+        return [self.alert(cfg, scenario, step,
+                           f"{step} failed; Make will retry it automatically up to 3 times", **who),
+                self.retry()]
+
+    def retry(self):
+        return self.mod("builtin:Break", 1, {"retry": True, "count": "3", "interval": "15"})
 
     def claude(self, label, cfg, system, user, schema, max_tokens=1500):
         body = (
@@ -229,11 +243,14 @@ class Blueprint:
             "metadata": {
                 "instant": instant,
                 "version": 1,
-                "scenario": {"roundtrips": 1, "maxErrors": 3, "autoCommit": True,
+                # maxErrors 10: Make switches a scenario off after this many errors in a row
+                # (default 3 is too twitchy for a 24/7 system; S11 watches for it).
+                # dlq: "Allow storing of incomplete executions", needed by the Break retries.
+                "scenario": {"roundtrips": 1, "maxErrors": 10, "autoCommit": True,
                              "autoCommitTriggerLast": True, "sequential": False,
                              # Turn "Data is confidential" on in scenario settings after go-live
                              # testing; it hides lead data from execution logs.
-                             "confidential": False, "dataloss": False, "dlq": False,
+                             "confidential": False, "dataloss": False, "dlq": True,
                              "freshVariables": False},
                 "designer": {"orphans": []},
             },
@@ -331,26 +348,41 @@ def intake(name, fb: bool):
     }, filter=filt("Passes honeypot / required fields" if not fb else "Authorized test payload",
                    gate))
     flow = [trig, cfg, clean, phone]
-    if not fb:
-        ts = b.http("Verify Turnstile", "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-                    "post", json_body='{"secret":"' + m(f"{CFG}.turnstile_secret")
-                    + '","response":"' + m("3.token") + '"}', timeout="10")
-        flow.append(ts)
-        client_filter = filt("Human (Turnstile ok)",
-                             [cond(m(f"{ts['id']}.data.success"), "text:equal", "true")])
-    else:
-        client_filter = None
+    # Client first: its row decides the Turnstile secret, allowed hostnames and daily cap.
     client = b.airtable("Find active client", "get", "/Clients", CFG, qs={
         "filterByFormula": "AND({client_id}='" + m("3.client_id") + "',{active})",
-        "maxRecords": "1"}, filter=client_filter)
+        "maxRecords": "1"})
     C = client["id"]
+    cf = lambda fld: f"{C}.data.records[1].fields.{fld}"  # noqa: E731
+    found = cond(m(f"length({C}.data.records)"), "number:greater", "0")
+    flow.append(client)
+    dup_gate = [found]
+    if not fb:
+        ts = b.http("Verify Turnstile", "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+                    "post", json_body='{"secret":"' + m(f"ifempty({cf('turnstile_secret')};{CFG}.turnstile_secret)")
+                    + '","response":"' + m("3.token") + '"}', timeout="10",
+                    filter=filt("Client found", [found]))
+        flow.append(ts)
+        T = ts["id"]
+        hosts = "," + m(r"replace(lower(" + cf("form_hosts") + r");/\s/g;emptystring)") + ","
+        dup_gate += [cond(m(f"{T}.data.success"), "text:equal", "true"),
+                     cond(hosts, "text:contain", "," + m(f"lower({T}.data.hostname)") + ",")]
     dup = b.airtable("Check duplicate (10 min)", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({dedupe_key}='" + m("4.dedupe_key")
                            + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)",
         "maxRecords": "1"},
-        filter=filt("Client found", [cond(m(f"length({C}.data.records)"), "number:greater", "0")]))
+        filter=filt("Human, on an allowed website" if not fb else "Client found", dup_gate))
     D = dup["id"]
-    flow += [client, dup]
+    cap = b.airtable("Count today's leads (daily cap)", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({client_id}='" + m("3.client_id") + "',IS_SAME(CREATED_TIME(),TODAY(),'day'))",
+        "fields[]": "client_id", "pageSize": "100"},
+        filter=filt("Not a duplicate", [cond(m(f"length({D}.data.records)"), "number:equal", "0")]))
+    K = cap["id"]
+    flow += [dup, cap]
+    today = m(f"length({K}.data.records)")
+    limit = m(f"ifempty({cf('daily_cap')};50)")
+    under = cond(today, "number:less", limit)
+    who = {"email": m("3.email"), "phone": m("4.phone"), "client": m("3.client_id")}
 
     def forward(label, phone_expr, sms_ok, **kw):
         fields = {
@@ -360,21 +392,19 @@ def intake(name, fb: bool):
             "phone": phone_expr, "sms_ok": sms_ok, "consent_text": m("3.consent_text"),
             "company": m("3.company"), "service": m("3.service"), "message": m("3.message"),
             "zip": m("3.zip"), "source": "facebook_ad" if fb else "website",
-            "campaign": m("3.campaign"), "dedupe_key": m("4.dedupe_key"),
+            "campaign": m("3.campaign"), "dedupe_key": m("4.dedupe_key"), "received_at": m("now"),
         }
         body = "{" + ",".join(f'"{k}":"{v}"' for k, v in fields.items()) + "}"
         return b.http(label, m(f"{CFG}.process_lead_url"), "post", json_body=body,
-                      timeout="15", **kw)
+                      timeout="15", onerror=b.on_fail(CFG, "S1" if not fb else "S2", "handoff_to_S3", **who), **kw)
 
-    not_dup = cond(m(f"length({D}.data.records)"), "number:equal", "0")
     pattern = r"^\+1[2-9]\d{9}$"
     lookup = b.http("Twilio Lookup (mobile?)",
                     "https://lookups.twilio.com/v2/PhoneNumbers/" + m("4.phone"), "get",
                     qs={"Fields": "line_type_intelligence"},
-                    basic=(m(f"{CFG}.twilio_sid"), m(f"{CFG}.twilio_token")), timeout="10",
-                    filter=filt("New lead, phone looks valid",
-                                [not_dup, cond(m("4.phone"), "text:pattern", pattern)]),
-                    onerror=None)
+                    basic=twilio_auth(CFG), timeout="10",
+                    filter=filt("Under daily cap, phone looks valid",
+                                [under, cond(m("4.phone"), "text:pattern", pattern)]))
     lookup["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
     L = lookup["id"]
     sms_good = [cond(m(f"{L}.data.valid"), "text:equal", "true"),
@@ -390,9 +420,15 @@ def intake(name, fb: bool):
         [forward("Send to S3 (email only)", m("4.phone"), "false", filter=sms_bad)],
     ])
     route_bad_phone = forward("Send to S3 (bad phone, email only)", "", "false",
-                              filter=filt("New lead, phone invalid",
-                                          [not_dup, cond(m("4.phone"), "text:notpattern", pattern)]))
-    flow.append(b.router("Valid phone?", [[lookup, after_lookup], [route_bad_phone]]))
+                              filter=filt("Under daily cap, phone invalid",
+                                          [under, cond(m("4.phone"), "text:notpattern", pattern)]))
+    over = filt("Over the daily cap", [cond(today, "number:greaterorequal", limit)])
+    cap_alert = b.alert(CFG, "S1" if not fb else "S2", "daily_cap_reached",
+                        "Client hit its daily lead cap; this lead got email only (no SMS) - check for a "
+                        "spam flood, or raise daily_cap in Clients", **who)
+    cap_alert["filter"] = over
+    route_over = [cap_alert, forward("Send to S3 (over cap, email only)", m("4.phone"), "false")]
+    flow.append(b.router("Cap and phone", [[lookup, after_lookup], [route_bad_phone], route_over]))
     return b.build(flow)
 
 
@@ -454,6 +490,9 @@ def process_lead():
             "email_subject": m(f"{V}.email_subject"), "ai_used": m(f"{V}.ai_used"),
             "sms_ok": m("1.sms_ok"), "consent_text": m("1.consent_text"),
             "consent_at": m("now"), "dedupe_key": m("1.dedupe_key"),
+            # Speed tracking (ADR-003): received_at is stamped by S1/S2; the first text and email
+            # routes run before this logging route, so logged_at is just after the reply went out.
+            "received_at": m("1.received_at"), "logged_at": m("now"),
             "followup_enabled": m(cf("followup_enabled")),
         }
         rec = ",".join(f'"{k}":"{v}"' for k, v in lead_fields.items())
@@ -710,6 +749,98 @@ def error_alert():
     return b.build([trig, cfg, v, b.router("Notify", routes)])
 
 
+# --------------------------------------------------------------------------- S10 data retention
+def retention():
+    """Daily: delete Leads and Errors older than the retention window (privacy policy)."""
+    b = Blueprint("LeadLock S10 - Data Retention (schedule: daily)")
+    CFG = 1
+    cfg = b.config()
+
+    def purge(table, days_field, default_days):
+        old = b.airtable(f"Find {table} past retention", "get", f"/{table}", CFG, qs={
+            "filterByFormula": "DATETIME_DIFF(NOW(),CREATED_TIME(),'days')>"
+                               + m(f"ifempty({CFG}.{days_field};{default_days})"),
+            "fields[]": "created_at", "pageSize": "100"})
+        it = b.iterator(f"Each old {table} row", m(f"{old['id']}.data.records"),
+                        filter=filt(f"Any old {table}", [cond(m(f"length({old['id']}.data.records)"), "number:greater", "0")]))
+        delete = b.airtable(f"Delete {table} row", "delete", f"/{table}/" + m(f"{it['id']}.id"), CFG,
+                            onerror=b.on_fail(CFG, "S10", f"delete_{table.lower()}"))
+        return [old, it, delete]
+
+    flow = [cfg, b.router("Tables", [purge("Leads", "lead_retention_days", 548),
+                                     purge("Errors", "error_retention_days", 90)])]
+    return b.build(flow, instant=False)
+
+
+# --------------------------------------------------------------------------- S11 health check
+def health_check():
+    """Daily: send a test lead through S3, count recent errors, email a report, text on problems."""
+    b = Blueprint("LeadLock S11 - Daily Health Check (schedule: daily 8:00)")
+    CFG = 1
+    cfg = b.config()
+    errs = b.airtable("Errors in the last 24h", "get", "/Errors", CFG, qs={
+        "filterByFormula": "DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24",
+        "fields[]": "step", "pageSize": "100"})
+    E = errs["id"]
+    probe = b.http("Send test lead to S3", m(f"{CFG}.process_lead_url"), "post", timeout="15",
+                   json_body='{"auth":"' + m(f"{CFG}.internal_key") + '","client_record_id":"'
+                   + m(f"{CFG}.health_client_record_id") + '","client_id":"leadlock-health",'
+                   '"name":"LeadLock Health","email":"' + m(f"{CFG}.health_email") + '","phone":"",'
+                   '"sms_ok":"false","consent_text":"","company":"","service":"Daily health check - ignore",'
+                   '"message":"Automated test lead","zip":"","source":"website","campaign":"health-check",'
+                   '"dedupe_key":"health|' + m("now") + '","received_at":"' + m("now") + '"}')
+    probe["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
+    wait = b.mod("util:FunctionSleep", 1, {"duration": "90"}, label="Wait 90s for S3")
+    found = b.airtable("Did the test lead arrive?", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({email}='" + m(f"{CFG}.health_email")
+                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)",
+        "maxRecords": "1"})
+    F = found["id"]
+    status = b.setvars("Health status", {
+        "errors": m(f"length({E}.data.records)"),
+        "test_lead": m(f"if(length({F}.data.records) > 0; passed; FAILED)"),
+    })
+    V = status["id"]
+    text = ("LeadLock daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
+            + m(f"{V}.test_lead") + ". If the test lead failed, open Make and check S1-S6 are ON and "
+            "the scenario history for errors.")
+    report = b.sendgrid("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
+                        reply_to=m(f"{CFG}.owner_email"),
+                        subject="LeadLock daily check: test lead " + m(f"{V}.test_lead"),
+                        text=text, html=text, onerror=[b.ignore()])
+    problem = filt("Errors or failed test lead",
+                   [cond(m(f"{V}.errors"), "number:greater", "0")],
+                   [cond(m(f"{V}.test_lead"), "text:notequal", "passed")])
+    sms = b.twilio("Text owner about problems", CFG, "Messages",
+                   {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
+                   filter=problem, onerror=[b.ignore()])
+    cleanup = b.airtable("Delete the test lead", "delete", "/Leads/" + m(f"{F}.data.records[1].id"), CFG,
+                         filter=filt("Test lead exists", [cond(m(f"length({F}.data.records)"), "number:greater", "0")]),
+                         onerror=[b.ignore()])
+    quiet_clients = b.airtable("Clients with a quiet-alert", "get", "/Clients", CFG, qs={
+        "filterByFormula": "AND({active},{alert_if_quiet_days}>0)", "pageSize": "100"})
+    Qc = quiet_clients["id"]
+    it = b.iterator("Each watched client", m(f"{Qc}.data.records"),
+                    filter=filt("Any watched clients", [cond(m(f"length({Qc}.data.records)"), "number:greater", "0")]))
+    I = it["id"]
+    recent = b.airtable("Any leads recently?", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({client_id}='" + m(f"{I}.fields.client_id")
+                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<" + m(f"{I}.fields.alert_if_quiet_days") + ")",
+        "fields[]": "client_id", "maxRecords": "1"})
+    Rq = recent["id"]
+    quiet_sms = b.twilio("Text owner: client gone quiet", CFG, "Messages",
+                         {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"),
+                          "Body": "LeadLock: no leads for " + m(f"{I}.fields.business_name") + " in "
+                                  + m(f"{I}.fields.alert_if_quiet_days")
+                                  + " days. Check their website form and Facebook connection."},
+                         filter=filt("No recent leads", [cond(m(f"length({Rq}.data.records)"), "number:equal", "0")]),
+                         onerror=[b.ignore()])
+    flow = [cfg, errs, probe, wait, found, status,
+            b.router("Report", [[report], [sms], [cleanup], [quiet_clients, it, recent, quiet_sms]])]
+    return b.build(flow, instant=False)
+
+
 # --------------------------------------------------------------------------- validation
 REF = re.compile(r"(?<![\w.])(\d+)\.(?=[A-Za-z_])")
 
@@ -773,6 +904,8 @@ def main():
         "S4-followup-24h.json": followup(),
         "S5-sms-replies.json": replies(),
         "S6-error-alert.json": error_alert(),
+        "S10-data-retention.json": retention(),
+        "S11-health-check.json": health_check(),
     }
     failed = False
     for fname, bp in builds.items():

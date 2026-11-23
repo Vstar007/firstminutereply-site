@@ -14,7 +14,9 @@ Standard library only. All settings come from environment variables; nothing sec
   AIRTABLE_TOKEN      Airtable personal access token with read access to the base
   AIRTABLE_BASE_ID    the LeadLock base id (appXXXXXXXXXXXXXX)
   FMR_TURNSTILE_TOKEN optional; defaults to Cloudflare's dummy token, which only passes when
-                      the config's turnstile_secret is the Cloudflare TEST secret
+                      the config's turnstile_secret is the Cloudflare TEST secret. The test keys
+                      report a placeholder hostname (example.com), so the test client's
+                      form_hosts must include it, or every case stops at S1's hostname check.
 
 Usage:
   python scripts/leadlock_test.py --dry-run          # print the payloads, send nothing

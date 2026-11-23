@@ -195,7 +195,7 @@
             "followAllRedirects": false,
             "bodyType": "raw",
             "contentType": "application/json",
-            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"claim\",\"detail\":\"claim failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"claim\",\"detail\":\"claim failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
           },
           "metadata": {
             "designer": {
@@ -207,10 +207,14 @@
         },
         {
           "id": 6,
-          "module": "builtin:Ignore",
+          "module": "builtin:Break",
           "version": 1,
           "parameters": {},
-          "mapper": null,
+          "mapper": {
+            "retry": true,
+            "count": "3",
+            "interval": "15"
+          },
           "metadata": {
             "designer": {
               "x": 1500,
@@ -465,8 +469,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{1.twilio_sid}}",
-                                "authPass": "{{1.twilio_token}}",
+                                "authUser": "{{1.twilio_api_key}}",
+                                "authPass": "{{1.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -537,7 +541,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -549,10 +553,14 @@
                                 },
                                 {
                                   "id": 16,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3600,
@@ -642,7 +650,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -654,10 +662,14 @@
                                 },
                                 {
                                   "id": 19,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3600,
@@ -819,8 +831,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{1.twilio_sid}}",
-                                "authPass": "{{1.twilio_token}}",
+                                "authUser": "{{1.twilio_api_key}}",
+                                "authPass": "{{1.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -891,7 +903,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -903,10 +915,14 @@
                                 },
                                 {
                                   "id": 24,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3600,
@@ -996,7 +1012,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1008,10 +1024,14 @@
                                 },
                                 {
                                   "id": 27,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3600,
@@ -1149,8 +1169,8 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{1.twilio_sid}}",
-                        "authPass": "{{1.twilio_token}}",
+                        "authUser": "{{1.twilio_api_key}}",
+                        "authPass": "{{1.twilio_api_secret}}",
                         "timeout": "",
                         "shareCookies": false,
                         "ca": "",
@@ -1221,7 +1241,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_sms\",\"detail\":\"followup_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -1233,10 +1253,14 @@
                         },
                         {
                           "id": 33,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 3000,
@@ -1326,7 +1350,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                            "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S4\",\"step\":\"followup_email\",\"detail\":\"followup_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.fields.email}}\",\"lead_phone\":\"{{3.fields.phone}}\",\"client_id\":\"{{3.fields.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -1338,10 +1362,14 @@
                         },
                         {
                           "id": 36,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 3000,
@@ -1365,13 +1393,13 @@
     "version": 1,
     "scenario": {
       "roundtrips": 1,
-      "maxErrors": 3,
+      "maxErrors": 10,
       "autoCommit": true,
       "autoCommitTriggerLast": true,
       "sequential": false,
       "confidential": false,
       "dataloss": false,
-      "dlq": false,
+      "dlq": true,
       "freshVariables": false
     },
     "designer": {

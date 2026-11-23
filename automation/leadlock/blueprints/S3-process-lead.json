@@ -419,8 +419,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -491,7 +491,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -503,10 +503,14 @@
                                 },
                                 {
                                   "id": 11,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -596,7 +600,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -608,10 +612,14 @@
                                 },
                                 {
                                   "id": 14,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -637,8 +645,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -708,7 +716,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -720,10 +728,14 @@
                                 },
                                 {
                                   "id": 17,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -749,8 +761,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -826,7 +838,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -838,10 +850,14 @@
                                 },
                                 {
                                   "id": 20,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -885,7 +901,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{9.urgency}}\",\"service_type\":\"{{9.service_type}}\",\"contractor_summary\":\"{{9.summary}}\",\"sms_text\":\"{{9.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{9.email_subject}}\",\"ai_used\":\"{{9.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{9.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
+                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{9.urgency}}\",\"service_type\":\"{{9.service_type}}\",\"contractor_summary\":\"{{9.summary}}\",\"sms_text\":\"{{9.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{9.email_subject}}\",\"ai_used\":\"{{9.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{9.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
                               },
                               "metadata": {
                                 "designer": {
@@ -920,7 +936,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -932,10 +948,14 @@
                                 },
                                 {
                                   "id": 23,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1117,8 +1137,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -1189,7 +1209,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1201,10 +1221,14 @@
                                 },
                                 {
                                   "id": 29,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1294,7 +1318,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1306,10 +1330,14 @@
                                 },
                                 {
                                   "id": 32,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1335,8 +1363,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -1406,7 +1434,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1418,10 +1446,14 @@
                                 },
                                 {
                                   "id": 35,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1447,8 +1479,8 @@
                                 "headers": [],
                                 "qs": [],
                                 "parseResponse": true,
-                                "authUser": "{{2.twilio_sid}}",
-                                "authPass": "{{2.twilio_token}}",
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
                                 "timeout": "",
                                 "shareCookies": false,
                                 "ca": "",
@@ -1524,7 +1556,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1536,10 +1568,14 @@
                                 },
                                 {
                                   "id": 38,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1583,7 +1619,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{26.urgency}}\",\"service_type\":\"{{26.service_type}}\",\"contractor_summary\":\"{{26.summary}}\",\"sms_text\":\"{{26.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{26.email_subject}}\",\"ai_used\":\"{{26.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{26.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
+                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{26.urgency}}\",\"service_type\":\"{{26.service_type}}\",\"contractor_summary\":\"{{26.summary}}\",\"sms_text\":\"{{26.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{26.email_subject}}\",\"ai_used\":\"{{26.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{26.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
                               },
                               "metadata": {
                                 "designer": {
@@ -1618,7 +1654,7 @@
                                     "followAllRedirects": false,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1630,10 +1666,14 @@
                                 },
                                 {
                                   "id": 41,
-                                  "module": "builtin:Ignore",
+                                  "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
-                                  "mapper": null,
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
@@ -1791,8 +1831,8 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{2.twilio_sid}}",
-                        "authPass": "{{2.twilio_token}}",
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
                         "timeout": "",
                         "shareCookies": false,
                         "ca": "",
@@ -1863,7 +1903,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -1875,10 +1915,14 @@
                         },
                         {
                           "id": 48,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 2700,
@@ -1968,7 +2012,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -1980,10 +2024,14 @@
                         },
                         {
                           "id": 51,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 2700,
@@ -2009,8 +2057,8 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{2.twilio_sid}}",
-                        "authPass": "{{2.twilio_token}}",
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
                         "timeout": "",
                         "shareCookies": false,
                         "ca": "",
@@ -2080,7 +2128,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_sms\",\"detail\":\"contractor_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -2092,10 +2140,14 @@
                         },
                         {
                           "id": 54,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 2700,
@@ -2121,8 +2173,8 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{2.twilio_sid}}",
-                        "authPass": "{{2.twilio_token}}",
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
                         "timeout": "",
                         "shareCookies": false,
                         "ca": "",
@@ -2198,7 +2250,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -2210,10 +2262,14 @@
                         },
                         {
                           "id": 57,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 2700,
@@ -2257,7 +2313,7 @@
                         "followAllRedirects": false,
                         "bodyType": "raw",
                         "contentType": "application/json",
-                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{45.urgency}}\",\"service_type\":\"{{45.service_type}}\",\"contractor_summary\":\"{{45.summary}}\",\"sms_text\":\"{{45.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{45.email_subject}}\",\"ai_used\":\"{{45.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{45.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
+                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{45.urgency}}\",\"service_type\":\"{{45.service_type}}\",\"contractor_summary\":\"{{45.summary}}\",\"sms_text\":\"{{45.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{45.email_subject}}\",\"ai_used\":\"{{45.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{45.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
                       },
                       "metadata": {
                         "designer": {
@@ -2292,7 +2348,7 @@
                             "followAllRedirects": false,
                             "bodyType": "raw",
                             "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                           },
                           "metadata": {
                             "designer": {
@@ -2304,10 +2360,14 @@
                         },
                         {
                           "id": 60,
-                          "module": "builtin:Ignore",
+                          "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
-                          "mapper": null,
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
                           "metadata": {
                             "designer": {
                               "x": 2700,
@@ -2331,13 +2391,13 @@
     "version": 1,
     "scenario": {
       "roundtrips": 1,
-      "maxErrors": 3,
+      "maxErrors": 10,
       "autoCommit": true,
       "autoCommitTriggerLast": true,
       "sequential": false,
       "confidential": false,
       "dataloss": false,
-      "dlq": false,
+      "dlq": true,
       "freshVariables": false
     },
     "designer": {

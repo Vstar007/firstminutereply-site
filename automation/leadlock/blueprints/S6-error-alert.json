@@ -178,8 +178,8 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "{{2.twilio_sid}}",
-                "authPass": "{{2.twilio_token}}",
+                "authUser": "{{2.twilio_api_key}}",
+                "authPass": "{{2.twilio_api_secret}}",
                 "timeout": "",
                 "shareCookies": false,
                 "ca": "",
@@ -297,13 +297,13 @@
     "version": 1,
     "scenario": {
       "roundtrips": 1,
-      "maxErrors": 3,
+      "maxErrors": 10,
       "autoCommit": true,
       "autoCommitTriggerLast": true,
       "sequential": false,
       "confidential": false,
       "dataloss": false,
-      "dlq": false,
+      "dlq": true,
       "freshVariables": false
     },
     "designer": {

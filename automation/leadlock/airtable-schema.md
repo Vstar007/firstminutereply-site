@@ -21,6 +21,10 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `urgent_call` | Checkbox | ✓ | Score > 75 also places a phone call to the owner |
 | `followup_enabled` | Checkbox | ✓ | S4 sends the 24h follow-up |
 | `active` | Checkbox | ✓ | Unchecked = leads are ignored (paused or cancelled client) |
+| `form_hosts` | Single line text | `austinair.com,www.austinair.com` | S1: comma-separated websites allowed to send this client's leads. Blank = all website leads rejected |
+| `turnstile_secret` | Single line text | (blank) | S1: only for a contractor with their own Turnstile widget; blank uses the shared secret in `fmr_config` |
+| `daily_cap` | Number (integer) | 50 | S1: leads per day before texting pauses (email only) and you're alerted. Blank = 50 |
+| `alert_if_quiet_days` | Number (integer) | 7 | S11: text you if this client gets no leads for this many days. Blank = off |
 
 ## Table `Leads` (one row per captured lead)
 
@@ -56,6 +60,9 @@ The scenarios copy the client's details onto each lead, so S4 and S5 can work fr
 | `followed_up_at` | Single line text | S4 |
 | `last_reply` | Long text | S5 |
 | `replied_at` | Single line text | S5 |
+| `received_at` | Single line text | S1/S2 (ISO time the lead arrived) |
+| `logged_at` | Single line text | S3 (ISO time, just after the first text and email went out) |
+| `response_seconds` | Formula: `IF(AND({received_at},{logged_at}),DATETIME_DIFF(DATETIME_PARSE({logged_at}),DATETIME_PARSE({received_at}),'seconds'))` | Airtable: how fast the lead was answered |
 | `created_at` | Created time | Airtable |
 
 ## Table `Errors`
@@ -75,3 +82,6 @@ The scenarios copy the client's details onto each lead, so S4 and S5 can work fr
 - **Leads → Needs a call:** status = `Contacted` or `Followed Up`, sorted by `lead_score` descending.
 - **Leads → AI fallback used:** `ai_used` = `false`. Check these weekly.
 - **Errors → Last 7 days.**
+- **Leads → Slow replies:** `response_seconds` > 60.
+
+S10 deletes Leads older than 18 months and Errors older than 90 days (set in `fmr_config`). Before a contractor leaves, export their leads if they want a copy.

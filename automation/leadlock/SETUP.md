@@ -12,6 +12,17 @@ Your `AI-Business` folder has API keys saved as plain `.txt` files (Claude, Send
 
 The new keys go into Make in step 3 below.
 
+## 0a. Lock down the accounts
+
+Do these once, before anything is connected. Each one closes a way to run up a bill or take over the system.
+
+- **Two-factor login** on Make, Twilio, Anthropic, SendGrid, Airtable, Cloudflare, Meta Business and GitHub.
+- **Twilio texting countries.** Twilio Console → Messaging → Settings → **Geo permissions**: allow **United States and Canada only**. Do the same under Voice → Settings → Geo permissions. This blocks "SMS pumping" fraud, where bots make you pay for texts to expensive foreign numbers.
+- **Twilio API key.** Console → Account → API keys → **Create API key** (Standard). Make uses this key and secret instead of your main Auth Token, so you can revoke it on its own if it ever leaks.
+- **Twilio spending alert.** Console → Billing → **Usage triggers**: text or email you when daily spend passes $20.
+- **Anthropic spend limit.** Console → Settings → Limits: set a monthly limit (e.g. $25) on the workspace that holds LeadLock's key.
+- **Make team.** Only you have Admin. Anyone else you add gets the lowest role they need.
+
 ## 0b. Review existing subscriptions before you buy anything
 
 Open `AI-Business\LeadLock_Cost_Tracker.xlsx` and go to its **Subscriptions** sheet. It lists every service you've already signed up for. Work through each row: set Keep, Cancel or Update, fill in the renewal or trial-end date, and mark Done. The rows that matter most for LeadLock:
@@ -33,7 +44,7 @@ Log every new charge in the tracker's Expenses sheet the same day you pay it, an
 |---|---|---|
 | Make.com | Core plan or higher | 10k ops/mo is enough for about 250 leads/month |
 | Anthropic | API key with credit | console.anthropic.com → API Keys |
-| Twilio | Account SID + Auth Token, one local number per contractor (or one shared to start) | Trial accounts can only text numbers you've verified |
+| Twilio | Account SID, an API key (SID + secret, step 0a), one local number per contractor | Reuse (719) 301-2546 for FirstMinuteReply. Trial accounts can only text numbers you've verified |
 | Twilio A2P 10DLC | Brand + campaign registration | **Required for US texting. Takes days to weeks; start now.** Campaign use case: "Customer Care". Sample messages and opt-in wording: [`templates/sample-messages.txt`](templates/sample-messages.txt). Opt-in: "website form checkbox" and paste your consent text |
 | SendGrid | API key with Mail Send permission, verified sender or domain | Authenticate each `from_email` domain (SPF/DKIM) or mail lands in spam |
 | Airtable | Personal access token with `data.records:read` and `data.records:write`, limited to the LeadLock base | |
@@ -47,8 +58,15 @@ Add your first `Clients` row:
 - `client_id`: `firstminutereply`
 - your business details
 - `active`, `followup_enabled` and (optionally) `urgent_call` ticked
+- `form_hosts`: `firstminutereply.com,www.firstminutereply.com`. S1 rejects bot-check tokens from any other website
+- `daily_cap`: 50 (leads per day before texting pauses and you're alerted)
+- `alert_if_quiet_days`: 7 (S11 texts you if this client gets no leads for 7 days)
 
-Copy the base id (`app…`) from the URL.
+Add a second row for the daily health check:
+- `client_id` `leadlock-health`, `business_name` `LeadLock Health`, `active` ticked
+- `from_email` = your alert sender, `owner_phone` **blank** and `followup_enabled` **unticked**, so the test lead never texts anyone or gets a follow-up
+
+Copy the base id (`app…`) from the URL, and the health row's record id (`rec…`; expand the row and copy it from the URL).
 
 ## 3. Make data store `fmr_config`
 
@@ -57,7 +75,8 @@ In Make, open **Data stores**, choose **Add data store** and name it `fmr_config
 | Field | Value |
 |---|---|
 | `anthropic_key` | Anthropic API key |
-| `twilio_sid` / `twilio_token` | Twilio Account SID / Auth Token |
+| `twilio_sid` | Twilio Account SID (`AC…`) |
+| `twilio_api_key` / `twilio_api_secret` | Twilio API key SID (`SK…`) and its secret, from step 0a. Never the main Auth Token |
 | `sendgrid_key` | SendGrid API key |
 | `airtable_token` / `airtable_base_id` | Airtable token / `app…` id |
 | `turnstile_secret` | Turnstile secret key. For testing, use Cloudflare's test secret `1x0000000000000000000000000000000AA` |
@@ -67,10 +86,13 @@ In Make, open **Data stores**, choose **Add data store** and name it `fmr_config
 | `error_alert_url` | S6 webhook URL (fill in at step 4) |
 | `owner_phone` / `owner_email` | Where system error alerts go (you) |
 | `alert_from_number` / `alert_from_email` | Twilio number and verified SendGrid sender for alerts |
+| `health_client_record_id` | The `rec…` id of the `leadlock-health` Clients row |
+| `health_email` | Where the daily test lead's email goes, e.g. `you+leadlock-health@gmail.com` |
+| `lead_retention_days` / `error_retention_days` | How long to keep data before S10 deletes it. Leave blank for the defaults: 548 days (18 months) for leads, 90 for errors |
 
 ## 4. Import the scenarios
 
-Import each file from [`blueprints/`](blueprints) in this order: **S6 → S3 → S1 → S2 → S5 → S4**. In Make, choose **Create a new scenario**, open the **⋯** menu and choose **Import Blueprint**.
+Import each file from [`blueprints/`](blueprints) in this order: **S6 → S3 → S1 → S2 → S5 → S4 → S10 → S11**. In Make, choose **Create a new scenario**, open the **⋯** menu and choose **Import Blueprint**.
 
 After each import:
 
@@ -85,7 +107,10 @@ After each import:
    - S3 and S6: send any small JSON containing the fields the scenario reads, or run S1 once later; the structure fills in on first use.
    - S5: text the Twilio number once after step 6.
 3. **Data store module ("Load fmr_config").** Select the `fmr_config` data store.
-4. **Save the scenario** and turn scheduling **ON**. Webhook scenarios should run "Immediately"; S4 runs every 60 minutes.
+4. **Check the scenario settings** (gear icon). These come in with the import; confirm them:
+   - **Allow storing of incomplete executions** is ON. Failed texts and emails are then retried 3 times, 15 minutes apart, instead of lost.
+   - **Number of consecutive errors** is 10.
+5. **Save the scenario** and turn scheduling **ON**. Webhook scenarios run "Immediately". Set S4 to every 60 minutes, S10 to daily at 3:00 and S11 to daily at 8:00.
 
 As you go, put the S6 URL into `fmr_config.error_alert_url` and the S3 URL into `fmr_config.process_lead_url`.
 
@@ -94,7 +119,7 @@ If a module shows empty settings after import, open it and compare with the same
 ## 5. Website
 
 - **firstminutereply.com.** In `script.js`, set `WEBHOOK_URL` to the S1 webhook URL. In `index.html`, replace the Turnstile test site key `1x00000000000000000000AA` with your real site key. Then delete the old Make scenario behind the previous webhook URL; that URL is public in git history.
-- **Contractor sites.** Copy [`embed/contractor-form.html`](embed/contractor-form.html), set the three CONFIG values and the business name, and paste it into their site. Add their hostname to the Turnstile widget.
+- **Contractor sites.** Copy [`embed/contractor-form.html`](embed/contractor-form.html), set the three CONFIG values and the business name, and paste it into their site. Add their hostname to the Turnstile widget **and** to their `form_hosts` in Clients. Past 10 hostnames, create a separate Turnstile widget for that contractor and put its secret in their `turnstile_secret` field.
 
 ## 6. Twilio incoming messages (S5)
 
@@ -118,14 +143,14 @@ S2 ships with a test webhook so it can be tested without Meta. To go live for a 
 
 ## 8. Add a new contractor (repeat per client)
 
-1. Add a `Clients` row with their Twilio number, sender email (domain authenticated in SendGrid), time zone and toggles.
+1. Add a `Clients` row with their Twilio number, sender email (domain authenticated in SendGrid), time zone, toggles, `form_hosts`, `daily_cap` and `alert_if_quiet_days`.
 2. Point their Twilio number's incoming webhook at S5 (step 6).
 3. Install the form snippet (step 5) and/or clone S2 for their Facebook page (step 7).
 4. Run the tests in step 9 with `FMR_CLIENT_ID` set to their `client_id`.
 
 ## 9. Test end to end
 
-Use the Turnstile **test** secret in `fmr_config` while testing, then switch to the real one.
+Use the Turnstile **test** secret in `fmr_config` while testing, then switch to the real one. Cloudflare's test keys report a placeholder website name (`example.com` at the time of writing), so add `example.com` to the test client's `form_hosts`. If test leads stop at S1's "Human, on an allowed website" filter, open S1's Verify Turnstile output, see which hostname it reported, and add that.
 
 ```powershell
 $env:FMR_S1_URL="<S1 url>"; $env:FMR_S2_URL="<S2 url>"; $env:FMR_INTERNAL_KEY="<internal_key>"
@@ -149,9 +174,18 @@ Then check these by hand:
   4. Run S4 again: nothing is sent.
   5. Change the search back to `>=24`.
 
-## 10. Go live
+- **Daily health check.** Run S11 once: an email titled "LeadLock daily check: test lead passed" arrives, and the test lead is deleted from Airtable again.
+- **Retention.** Run S10 once: it finishes with nothing to delete (all data is new).
 
-- Switch `turnstile_secret` and the site key to the real Turnstile keys.
-- A2P 10DLC campaign approved (texts to unverified numbers fail until then).
-- In each scenario's settings, turn on **Data is confidential**. Lead details then stop appearing in execution logs.
-- Turn on Make's email notifications for scenario errors (profile → Notifications).
+## 10. Go live: every box must be ticked
+
+The system counts as secure and fully automated only when all of these are done:
+
+- [ ] Steps 0, 0a and 0b done: old keys revoked, two-factor login on, US/Canada-only geo permissions, spending limits set, subscriptions reviewed
+- [ ] A2P 10DLC campaign **approved** (texts to unverified numbers fail until then)
+- [ ] Real Turnstile secret in `fmr_config`, real site key on every form, and `example.com` removed from every `form_hosts`
+- [ ] The test script passes 10/10, and the manual checks in step 9 pass
+- [ ] **Data is confidential** turned on in every scenario's settings, so lead details stop appearing in execution logs
+- [ ] Make's email notifications for scenario errors turned on (profile → Notifications)
+- [ ] The old Make scenario behind webhook `v81x9…` **deleted**; its URL is public in git history
+- [ ] A week of S11 daily emails with no unexplained errors

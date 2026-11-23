@@ -1,0 +1,668 @@
+{
+  "name": "LeadLock S11 - Daily Health Check (schedule: daily 8:00)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Errors",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24"
+          },
+          {
+            "name": "fields[]",
+            "value": "step"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Errors in the last 24h"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "{{1.process_lead_url}}",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [],
+        "qs": [],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "15",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"LeadLock Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Send test lead to S3"
+        }
+      },
+      "onerror": [
+        {
+          "id": 4,
+          "module": "builtin:Resume",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "statusCode": "0",
+            "data": ""
+          },
+          "metadata": {
+            "designer": {
+              "x": 600,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "module": "util:FunctionSleep",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "duration": "90"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Wait 90s for S3"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({email}='{{1.health_email}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Did the test lead arrive?"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "errors",
+            "value": "{{length(2.data.records)}}"
+          },
+          {
+            "name": "test_lead",
+            "value": "{{if(length(6.data.records) > 0; passed; FAILED)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Health status"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Report"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 9,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.sendgrid.com/v3/mail/send",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.sendgrid_key}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{1.owner_email}}\",\"name\":\"LeadLock owner\"}]}],\"from\":{\"email\":\"{{1.alert_from_email}}\",\"name\":\"LeadLock Health\"},\"reply_to\":{\"email\":\"{{1.owner_email}}\"},\"subject\":\"LeadLock daily check: test lead {{7.test_lead}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"},{\"type\":\"text/html\",\"value\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}]}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 0,
+                  "name": "Email daily report"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 8,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 200
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 11,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Messages.json",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "{{1.twilio_api_key}}",
+                "authPass": "{{1.twilio_api_secret}}",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "x_www_form_urlencoded",
+                "fields": [
+                  {
+                    "key": "To",
+                    "value": "{{1.owner_phone}}"
+                  },
+                  {
+                    "key": "From",
+                    "value": "{{1.alert_from_number}}"
+                  },
+                  {
+                    "key": "Body",
+                    "value": "LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors."
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 400,
+                  "name": "Text owner about problems"
+                }
+              },
+              "filter": {
+                "name": "Errors or failed test lead",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{7.errors}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{7.test_lead}}",
+                      "o": "text:notequal",
+                      "b": "passed"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 10,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 13,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
+                "serializeUrl": false,
+                "method": "delete",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.airtable_token}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 800,
+                  "name": "Delete the test lead"
+                }
+              },
+              "filter": {
+                "name": "Test lead exists",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(6.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 12,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2100,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 14,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Clients",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.airtable_token}}"
+                  }
+                ],
+                "qs": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "AND({active},{alert_if_quiet_days}>0)"
+                  },
+                  {
+                    "name": "pageSize",
+                    "value": "100"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 1200,
+                  "name": "Clients with a quiet-alert"
+                }
+              }
+            },
+            {
+              "id": 15,
+              "module": "builtin:BasicFeeder",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "array": "{{14.data.records}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 1200,
+                  "name": "Each watched client"
+                }
+              },
+              "filter": {
+                "name": "Any watched clients",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(14.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 16,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.airtable_token}}"
+                  }
+                ],
+                "qs": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "AND({client_id}='{{15.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<{{15.fields.alert_if_quiet_days}})"
+                  },
+                  {
+                    "name": "fields[]",
+                    "value": "client_id"
+                  },
+                  {
+                    "name": "maxRecords",
+                    "value": "1"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 1200,
+                  "name": "Any leads recently?"
+                }
+              }
+            },
+            {
+              "id": 18,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Messages.json",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "{{1.twilio_api_key}}",
+                "authPass": "{{1.twilio_api_secret}}",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "x_www_form_urlencoded",
+                "fields": [
+                  {
+                    "key": "To",
+                    "value": "{{1.owner_phone}}"
+                  },
+                  {
+                    "key": "From",
+                    "value": "{{1.alert_from_number}}"
+                  },
+                  {
+                    "key": "Body",
+                    "value": "LeadLock: no leads for {{15.fields.business_name}} in {{15.fields.alert_if_quiet_days}} days. Check their website form and Facebook connection."
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 1200,
+                  "name": "Text owner: client gone quiet"
+                }
+              },
+              "filter": {
+                "name": "No recent leads",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(16.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 17,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 3000,
+                      "y": 1400
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 10,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
