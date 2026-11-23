@@ -668,7 +668,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "NEW LEAD ({{9.score}}/100 {{9.urgency}}) {{1.name}} {{1.phone}} | {{9.service_type}} | ZIP {{1.zip}} | {{9.summary}}"
+                                    "value": "NEW LEAD ({{9.score}}/100 {{9.urgency}}) {{1.name}} {{1.phone}} | {{9.service_type}} | ZIP {{1.zip}} | {{9.summary}} | Reply 1=booked 2=no answer 3=not a fit"
                                   }
                                 ]
                               },
@@ -1386,7 +1386,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "NEW LEAD ({{26.score}}/100 {{26.urgency}}) {{1.name}} {{1.phone}} | {{26.service_type}} | ZIP {{1.zip}} | {{26.summary}}"
+                                    "value": "NEW LEAD ({{26.score}}/100 {{26.urgency}}) {{1.name}} {{1.phone}} | {{26.service_type}} | ZIP {{1.zip}} | {{26.summary}} | Reply 1=booked 2=no answer 3=not a fit"
                                   }
                                 ]
                               },
@@ -2080,7 +2080,7 @@
                           },
                           {
                             "key": "Body",
-                            "value": "NEW LEAD ({{45.score}}/100 {{45.urgency}}) {{1.name}} {{1.phone}} | {{45.service_type}} | ZIP {{1.zip}} | {{45.summary}}"
+                            "value": "NEW LEAD ({{45.score}}/100 {{45.urgency}}) {{1.name}} {{1.phone}} | {{45.service_type}} | ZIP {{1.zip}} | {{45.summary}} | Reply 1=booked 2=no answer 3=not a fit"
                           }
                         ]
                       },

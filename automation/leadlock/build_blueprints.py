@@ -476,7 +476,8 @@ def process_lead():
         html = email_html(m(f"{X}.business"), m(f"{V}.email_body"), m(f"{X}.booking_phone"))
         owner_sms = ("NEW LEAD (" + m(f"{V}.score") + "/100 " + m(f"{V}.urgency") + ") "
                      + m("1.name") + " " + m("1.phone") + " | " + m(f"{V}.service_type")
-                     + " | ZIP " + m("1.zip") + " | " + m(f"{V}.summary"))
+                     + " | ZIP " + m("1.zip") + " | " + m(f"{V}.summary")
+                     + " | Reply 1=booked 2=no answer 3=not a fit")
         lead_fields = {
             "name": m("1.name"), "phone": m("1.phone"), "email": m("1.email"),
             "service": m("1.service"), "message": m("1.message"), "zip": m("1.zip"),
@@ -663,7 +664,8 @@ def followup():
 
 # --------------------------------------------------------------------------- S5 replies
 def replies():
-    b = Blueprint("LeadLock S5 - Inbound SMS Replies")
+    """Incoming texts: lead replies (Replied / Opted Out + forward) and contractor reply codes."""
+    b = Blueprint("LeadLock S5 - Inbound SMS Replies + Contractor Codes")
     CFG = 2
     trig = b.webhook("Twilio incoming SMS")
     cfg = b.config()
@@ -672,28 +674,95 @@ def replies():
         "to": "+" + m(r"replace(1.To;/\D/g;emptystring)"),
         "body": m(S(cut("1.Body", 600))),
         "word": m(r"lower(replace(1.Body;/[^A-Za-z]/g;emptystring))"),
+        "code": m(r"substring(replace(1.Body;/\D/g;emptystring);0;1)"),
+        "last4": m(r"substring(replace(1.Body;/\D/g;emptystring);1;5)"),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
+    client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
+        "filterByFormula": "{twilio_from}='" + m("3.to") + "'", "maxRecords": "1"})
+    C = client["id"]
+    crec = f"{C}.data.records[1]"
+    has_client = cond(m(f"length({C}.data.records)"), "number:greater", "0")
+    is_owner = cond(m("3.from"), "text:equal", m(f"{crec}.fields.owner_phone"))
+    stop = r"^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+
+    # ---------------- contractor reply codes
+    def owner_sms(label, body, flt=None):
+        return b.twilio(label, CFG, "Messages",
+                        {"To": m("3.from"), "From": m("3.to"), "Body": body},
+                        filter=flt, onerror=[b.ignore()])
+
+    def apply_code(find):
+        L = find["id"]
+        rec = f"{L}.data.records[1]"
+        got = cond(m(f"length({L}.data.records)"), "number:greater", "0")
+
+        def code(c):
+            return cond(m("3.code"), "text:equal", c)
+
+        def patch(label, fields, c):
+            return b.airtable(
+                label, "patch", "/Leads/" + m(f"{rec}.id"), CFG,
+                body='{"typecast":true,"fields":{' + fields + ',"contractor_note_at":"' + m("now") + '"}}',
+                filter=filt(label, [got, code(c)]),
+                onerror=b.on_fail(CFG, "S5", "contractor_code", phone=m("3.from")))
+
+        who = m(f"{rec}.fields.name") + " (" + m(f"{rec}.fields.phone") + ")"
+        return b.router("Apply code", [
+            [patch("Code 1: Booked", '"status":"Booked","contractor_note":"Booked"', "1")],
+            [patch("Code 2: called, no answer", '"contractor_note":"Called, no answer"', "2")],
+            [patch("Code 3: not a fit", '"status":"Dead","contractor_note":"Not a fit"', "3")],
+            [owner_sms("Confirm to contractor", "Updated " + who + ". 1=booked 2=no answer 3=not a fit.",
+                       filt("Lead found", [got]))],
+            [owner_sms("Lead not found", "LeadLock could not find that lead. Reply with the code and the last 4 "
+                                         "digits of the lead's phone, e.g. 1 0142.",
+                       filt("No lead found", [cond(m(f"length({L}.data.records)"), "number:equal", "0")]))],
+        ])
+
+    code_ok = cond(m("3.code"), "text:pattern", "^[123]$")
+    by_last4 = b.airtable("Find lead by last 4 digits", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({client_id}='" + m(f"{crec}.fields.client_id") + "',RIGHT({phone},4)='"
+                           + m("3.last4") + "')",
+        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
+        filter=filt("Code + last 4 digits", [code_ok, cond(m("3.last4"), "text:pattern", r"^\d{4}$")]))
+    latest = b.airtable("Find latest open lead", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({client_id}='" + m(f"{crec}.fields.client_id")
+                           + "',OR({status}='Contacted',{status}='Followed Up',{status}='Replied'))",
+        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
+        filter=filt("Code only", [code_ok, cond(m("3.last4"), "notexist")]))
+    # Routers can't carry a filter, so the contractor branch starts with a tiny step that does.
+    enter_owner = b.setvars("Contractor texted", {"mode": "contractor"},
+                            filter=filt("Sender is the contractor", [has_client, is_owner]))
+    contractor_router = b.router("Contractor command", [
+        [by_last4, apply_code(by_last4)],
+        [latest, apply_code(latest)],
+        [owner_sms("Explain the codes",
+                   "LeadLock codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your "
+                   "newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142.",
+                   filt("Not a code", [cond(m("3.code"), "text:notpattern", "^[123]$")]))],
+    ])
+
+    # ---------------- lead replies
     lead = b.airtable("Find lead by phone", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to") + "')",
-        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"})
+        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
+        filter=filt("Sender is not the contractor",
+                    [cond(m("3.from"), "text:notequal", m(f"{crec}.fields.owner_phone"))]))
     Ld = lead["id"]
     found = cond(m(f"length({Ld}.data.records)"), "number:greater", "0")
     none = cond(m(f"length({Ld}.data.records)"), "number:equal", "0")
-    stop = r"^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
     rec = f"{Ld}.data.records[1]"
     status = m(f"{rec}.fields.status")
-    patch = lambda label, fields, flt: b.airtable(  # noqa: E731
-        label, "patch", "/Leads/" + m(f"{rec}.id"), CFG,
-        body='{"fields":{' + fields + '}}', filter=flt,
-        onerror=b.on_fail(CFG, "S5", "update_lead", phone=m("3.from")))
+
+    def patch(label, fields, flt):
+        return b.airtable(label, "patch", "/Leads/" + m(f"{rec}.id"), CFG,
+                          body='{"fields":{' + fields + '}}', filter=flt,
+                          onerror=b.on_fail(CFG, "S5", "update_lead", phone=m("3.from")))
+
     reply_fields = '"last_reply":"' + m("3.body") + '","replied_at":"' + m("now") + '"'
-    owner_sms = ("Reply from " + m(f"{rec}.fields.name") + " (" + m("3.from") + "): " + m("3.body"))
-    unknown_client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
-        "filterByFormula": "{twilio_from}='" + m("3.to") + "'", "maxRecords": "1"},
-        filter=filt("Unknown sender, not STOP", [none, cond(m("3.word"), "text:notpattern", stop)]))
-    U = unknown_client["id"]
-    routes = [
+    fwd = ("Reply from " + m(f"{rec}.fields.name") + " (" + m("3.from") + "): " + m("3.body")
+           + " | Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone")
+    lead_routes = [
         [patch("Mark Opted Out", '"status":"Opted Out",' + reply_fields,
                filt("Lead sent STOP", [found, cond(m("3.word"), "text:pattern", stop)]))],
         [patch("Mark Replied", '"status":"Replied",' + reply_fields,
@@ -703,18 +772,116 @@ def replies():
                filt("Lead replied (already handled)", [found, cond(m("3.word"), "text:notpattern", stop),
                                                        cond(status, "text:notpattern", "^(Contacted|Followed Up)$")]))],
         [b.twilio("Forward reply to contractor", CFG, "Messages",
-                  {"To": m(f"{rec}.fields.owner_phone"), "From": m("3.to"), "Body": owner_sms},
+                  {"To": m(f"{rec}.fields.owner_phone"), "From": m("3.to"), "Body": fwd},
                   filter=filt("Lead found", [found, cond(m("3.word"), "text:notpattern", stop)]),
                   onerror=b.on_fail(CFG, "S5", "forward_reply", phone=m("3.from")))],
-        [unknown_client, b.twilio(
-            "Forward unknown text to contractor", CFG, "Messages",
-            {"To": m(f"{U}.data.records[1].fields.owner_phone"), "From": m("3.to"),
-             "Body": "Text from unknown number " + m("3.from") + ": " + m("3.body")},
-            filter=filt("Client found", [cond(m(f"length({U}.data.records)"), "number:greater", "0")]),
-            onerror=b.on_fail(CFG, "S5", "forward_unknown", phone=m("3.from")))],
-        [b.respond("Reply to Twilio", "<Response></Response>", "text/xml")],
+        [b.twilio("Forward unknown text to contractor", CFG, "Messages",
+                  {"To": m(f"{crec}.fields.owner_phone"), "From": m("3.to"),
+                   "Body": "Text from unknown number " + m("3.from") + ": " + m("3.body")},
+                  filter=filt("Unknown sender, client known",
+                              [none, has_client, cond(m("3.word"), "text:notpattern", stop)]),
+                  onerror=b.on_fail(CFG, "S5", "forward_unknown", phone=m("3.from")))],
     ]
-    return b.build([trig, cfg, v, lead, b.router("What kind of reply?", routes)])
+    top = b.router("Who texted?", [
+        [enter_owner, contractor_router],
+        [lead, b.router("What kind of reply?", lead_routes)],
+        [b.respond("Reply to Twilio", "<Response></Response>", "text/xml")],
+    ])
+    return b.build([trig, cfg, v, client, top])
+
+
+# --------------------------------------------------------------------------- S7 missed-call text-back
+def missed_call():
+    """Calls to the contractor's Twilio number ring their phone; if nobody answers, text the caller.
+
+    One webhook handles both Twilio requests: the incoming call (answered with <Dial>) and the
+    <Dial> action callback (DialCallStatus present), which Twilio sends to the same URL.
+    """
+    b = Blueprint("LeadLock S7 - Missed-Call Text-Back")
+    CFG = 2
+    trig = b.webhook("Twilio incoming call")
+    cfg = b.config()
+    v = b.setvars("Clean call", {
+        "from": "+" + m(r"replace(1.From;/\D/g;emptystring)"),
+        "to": "+" + m(r"replace(1.To;/\D/g;emptystring)"),
+        "status": m(r"lower(replace(1.DialCallStatus;/[^A-Za-z-]/g;emptystring))"),
+    }, filter=filt("Request is from Twilio (secret token)",
+                   [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
+    client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
+        "filterByFormula": "AND({twilio_from}='" + m("3.to") + "',{active})", "maxRecords": "1"})
+    C = client["id"]
+
+    def cf(fld):
+        return f"{C}.data.records[1].fields.{fld}"
+
+    has_client = cond(m(f"length({C}.data.records)"), "number:greater", "0")
+    no_client = cond(m(f"length({C}.data.records)"), "number:equal", "0")
+    missed_re = "^(no-answer|busy|failed)$"
+    action = m(f"{CFG}.missed_call_url") + "?token=" + m(f"{CFG}.twilio_inbound_token") + "&amp;stage=after"
+    dial = b.respond("Ring the contractor",
+                     '<Response><Dial timeout="20" action="' + action + '">'
+                     + m(f"ifempty({cf('forward_phone')};{cf('owner_phone')})") + "</Dial></Response>",
+                     "text/xml")
+    dial["filter"] = filt("New call for an active client", [has_client, cond(m("3.status"), "notexist")])
+    goodbye = b.respond("Tell the caller we will text",
+                        "<Response><Say>Sorry we missed your call. We will text you right away.</Say></Response>",
+                        "text/xml")
+    goodbye["filter"] = filt("Nobody answered", [has_client, cond(m("3.status"), "text:pattern", missed_re)])
+    done = b.respond("Call ended", "<Response></Response>", "text/xml")
+    done["filter"] = filt("Answered, or not a LeadLock number",
+                          [cond(m("3.status"), "exist"), cond(m("3.status"), "text:notpattern", missed_re)],
+                          [no_client])
+    biz = m(S(cut(f"ifempty({cf('business_name')};our team)", 80)))
+    recent = b.airtable("Already texted this caller today?", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to")
+                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
+        "fields[]": "phone", "maxRecords": "1"},
+        filter=filt("Nobody answered", [has_client, cond(m("3.status"), "text:pattern", missed_re)]))
+    R = recent["id"]
+    lookup = b.http("Twilio Lookup (mobile?)",
+                    "https://lookups.twilio.com/v2/PhoneNumbers/" + m("3.from"), "get",
+                    qs={"Fields": "line_type_intelligence"}, basic=twilio_auth(CFG), timeout="10",
+                    filter=filt("First missed call in 24h",
+                                [cond(m(f"length({R}.data.records)"), "number:equal", "0")]))
+    lookup["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
+    L = lookup["id"]
+    mobile_ok = b.setvars("Mobile caller", {"ok": "yes"}, filter=filt("Caller has a mobile", [
+        cond(m(f"{L}.data.valid"), "text:equal", "true"),
+        cond(m(f"{L}.data.line_type_intelligence.type"), "text:notequal", "landline")]))
+    text_back = ("Hi, this is " + biz + ". Sorry we missed your call! What can we help you with? "
+                 "Reply here and we will get right back to you. Reply STOP to opt out.")
+    who = {"phone": m("3.from"), "client": m(cf("client_id"))}
+    lead_fields = (
+        '"name":"Missed caller","phone":"' + m("3.from") + '","source":"missed_call",'
+        '"service":"Missed phone call","client_id":"' + m(cf("client_id")) + '",'
+        '"client":["' + m(f"{C}.data.records[1].id") + '"],"business_name":"' + biz + '",'
+        '"twilio_from":"' + m("3.to") + '","owner_phone":"' + m(cf("owner_phone")) + '",'
+        '"owner_email":"' + m(cf("owner_email")) + '","from_email":"' + m(cf("from_email")) + '",'
+        '"booking_phone":"' + m(cf("booking_phone")) + '","timezone":"' + m(cf("timezone")) + '",'
+        '"status":"Contacted","sms_text":"' + text_back + '","ai_used":"false","sms_ok":"true",'
+        '"consent_text":"Caller phoned the business; one reply text","consent_at":"' + m("now") + '",'
+        '"received_at":"' + m("now") + '","logged_at":"' + m("now") + '","follow_up_count":1'
+    )
+    after = b.router("Text back + notify + log", [
+        [b.twilio("Text the caller", CFG, "Messages",
+                  {"To": m("3.from"), "From": m("3.to"), "Body": text_back},
+                  onerror=b.on_fail(CFG, "S7", "text_back", **who))],
+        [b.twilio("Tell the contractor", CFG, "Messages",
+                  {"To": m(cf("owner_phone")), "From": m("3.to"),
+                   "Body": "MISSED CALL from " + m("3.from") + ". We texted them back. Call them, or watch "
+                           "for their reply here. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"},
+                  onerror=b.on_fail(CFG, "S7", "notify_contractor", **who))],
+        [b.airtable("Log lead to Airtable", "post", "/Leads", CFG,
+                    body='{"typecast":true,"records":[{"fields":{' + lead_fields + '}}]}',
+                    onerror=b.on_fail(CFG, "S7", "airtable_log", **who))],
+    ])
+    flow = [trig, cfg, v, client, b.router("Which call stage?", [
+        [dial],
+        [goodbye],
+        [recent, lookup, mobile_ok, after],
+        [done],
+    ])]
+    return b.build(flow)
 
 
 # --------------------------------------------------------------------------- S6 error alert
@@ -747,6 +914,56 @@ def error_alert():
                     text=text, html=text, onerror=[b.ignore()])],
     ]
     return b.build([trig, cfg, v, b.router("Notify", routes)])
+
+
+# --------------------------------------------------------------------------- S8 weekly report
+def weekly_report():
+    """Mondays: text + email each contractor last week's results (proof the service is working)."""
+    b = Blueprint("LeadLock S8 - Weekly Results Report (schedule: Mondays 8:00)")
+    CFG = 1
+    cfg = b.config()
+    clients = b.airtable("Clients getting the report", "get", "/Clients", CFG, qs={
+        "filterByFormula": "AND({active},{weekly_report},{client_id}!='leadlock-health')", "pageSize": "100"})
+    it = b.iterator("Each client", m(f"{clients['id']}.data.records"),
+                    filter=filt("Any clients", [cond(m(f"length({clients['id']}.data.records)"), "number:greater", "0")]))
+    I = it["id"]
+    week = "DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<7"
+
+    def count(label, extra):
+        return b.airtable(label, "get", "/Leads", CFG, qs={
+            "filterByFormula": "AND({client_id}='" + m(f"{I}.fields.client_id") + "'," + week + extra + ")",
+            "fields[]": "response_seconds", "pageSize": "100"})
+
+    all_leads = count("Leads this week", "")
+    booked = count("Booked this week", ",{status}='Booked'")
+    calls = count("Missed calls caught", ",{source}='missed_call'")
+    A, Bk, Mc = all_leads["id"], booked["id"], calls["id"]
+    nums = b.setvars("Week in numbers", {
+        "leads": m(f"length({A}.data.records)"),
+        "booked": m(f"length({Bk}.data.records)"),
+        "calls": m(f"length({Mc}.data.records)"),
+        "avg_seconds": m(f"round(ifempty(average(map({A}.data.records;fields.response_seconds));0))"),
+        "value": m(f"formatNumber(length({Bk}.data.records) * ifempty({I}.fields.avg_job_value;0);0)"),
+    })
+    N = nums["id"]
+    text = ("LeadLock weekly for " + m(f"{I}.fields.business_name") + ": " + m(f"{N}.leads")
+            + " new leads, answered in " + m(f"{N}.avg_seconds") + "s on average. " + m(f"{N}.calls")
+            + " missed calls texted back. " + m(f"{N}.booked") + " marked booked (about $" + m(f"{N}.value")
+            + "). Reply 1/2/3 to lead alerts to keep this count right.")
+    send = b.router("Send report", [
+        [b.twilio("Text the report", CFG, "Messages",
+                  {"To": m(f"{I}.fields.owner_phone"), "From": m(f"{I}.fields.twilio_from"), "Body": text},
+                  filter=filt("Owner phone set", [cond(m(f"{I}.fields.owner_phone"), "exist")]),
+                  onerror=b.on_fail(CFG, "S8", "report_sms", client=m(f"{I}.fields.client_id")))],
+        [b.sendgrid("Email the report", CFG, to=m(f"{I}.fields.owner_email"), to_name=m(f"{I}.fields.business_name"),
+                    from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                    reply_to=m(f"{CFG}.owner_email"),
+                    subject="Your LeadLock week: " + m(f"{N}.leads") + " leads, " + m(f"{N}.booked") + " booked",
+                    text=text, html=text,
+                    filter=filt("Owner email set", [cond(m(f"{I}.fields.owner_email"), "exist")]),
+                    onerror=b.on_fail(CFG, "S8", "report_email", client=m(f"{I}.fields.client_id")))],
+    ])
+    return b.build([cfg, clients, it, all_leads, booked, calls, nums, send], instant=False)
 
 
 # --------------------------------------------------------------------------- S10 data retention
@@ -904,6 +1121,8 @@ def main():
         "S4-followup-24h.json": followup(),
         "S5-sms-replies.json": replies(),
         "S6-error-alert.json": error_alert(),
+        "S7-missed-call.json": missed_call(),
+        "S8-weekly-report.json": weekly_report(),
         "S10-data-retention.json": retention(),
         "S11-health-check.json": health_check(),
     }

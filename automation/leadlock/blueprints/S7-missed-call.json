@@ -1,0 +1,804 @@
+{
+  "name": "LeadLock S7 - Missed-Call Text-Back",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": null,
+        "maxResults": 1
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Twilio incoming call"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "from",
+            "value": "+{{replace(1.From;/\\D/g;emptystring)}}"
+          },
+          {
+            "name": "to",
+            "value": "+{{replace(1.To;/\\D/g;emptystring)}}"
+          },
+          {
+            "name": "status",
+            "value": "{{lower(replace(1.DialCallStatus;/[^A-Za-z-]/g;emptystring))}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Clean call"
+        }
+      },
+      "filter": {
+        "name": "Request is from Twilio (secret token)",
+        "conditions": [
+          [
+            {
+              "a": "{{1.token}}",
+              "o": "text:equal",
+              "b": "{{2.twilio_inbound_token}}"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({twilio_from}='{{3.to}}',{active})"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Find client by number"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Which call stage?"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 5,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "<Response><Dial timeout=\"20\" action=\"{{2.missed_call_url}}?token={{2.twilio_inbound_token}}&amp;stage=after\">{{ifempty(4.data.records[1].fields.forward_phone;4.data.records[1].fields.owner_phone)}}</Dial></Response>",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/xml"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 0,
+                  "name": "Ring the contractor"
+                }
+              },
+              "filter": {
+                "name": "New call for an active client",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.status}}",
+                      "o": "notexist"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "<Response><Say>Sorry we missed your call. We will text you right away.</Say></Response>",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/xml"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 400,
+                  "name": "Tell the caller we will text"
+                }
+              },
+              "filter": {
+                "name": "Nobody answered",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.status}}",
+                      "o": "text:pattern",
+                      "b": "^(no-answer|busy|failed)$"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 8,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{2.airtable_token}}"
+                  }
+                ],
+                "qs": [
+                  {
+                    "name": "filterByFormula",
+                    "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)"
+                  },
+                  {
+                    "name": "fields[]",
+                    "value": "phone"
+                  },
+                  {
+                    "name": "maxRecords",
+                    "value": "1"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 800,
+                  "name": "Already texted this caller today?"
+                }
+              },
+              "filter": {
+                "name": "Nobody answered",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.status}}",
+                      "o": "text:pattern",
+                      "b": "^(no-answer|busy|failed)$"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 9,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://lookups.twilio.com/v2/PhoneNumbers/{{3.from}}",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [],
+                "qs": [
+                  {
+                    "name": "Fields",
+                    "value": "line_type_intelligence"
+                  }
+                ],
+                "parseResponse": true,
+                "authUser": "{{2.twilio_api_key}}",
+                "authPass": "{{2.twilio_api_secret}}",
+                "timeout": "10",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1800,
+                  "y": 800,
+                  "name": "Twilio Lookup (mobile?)"
+                }
+              },
+              "filter": {
+                "name": "First missed call in 24h",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(8.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 10,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "statusCode": "0",
+                    "data": ""
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 1800,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "variables": [
+                  {
+                    "name": "ok",
+                    "value": "yes"
+                  }
+                ],
+                "scope": "roundtrip"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2100,
+                  "y": 800,
+                  "name": "Mobile caller"
+                }
+              },
+              "filter": {
+                "name": "Caller has a mobile",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{9.data.valid}}",
+                      "o": "text:equal",
+                      "b": "true"
+                    },
+                    {
+                      "a": "{{9.data.line_type_intelligence.type}}",
+                      "o": "text:notequal",
+                      "b": "landline"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 21,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {},
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 800,
+                  "name": "Text back + notify + log"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 14,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "x_www_form_urlencoded",
+                        "fields": [
+                          {
+                            "key": "To",
+                            "value": "{{3.from}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{3.to}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out."
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": 800,
+                          "name": "Text the caller"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 12,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"text_back\",\"detail\":\"text_back failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 1000,
+                              "name": "Alert S6: text_back"
+                            }
+                          }
+                        },
+                        {
+                          "id": 13,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3000,
+                              "y": 1000
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 17,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "x_www_form_urlencoded",
+                        "fields": [
+                          {
+                            "key": "To",
+                            "value": "{{4.data.records[1].fields.owner_phone}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{3.to}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "MISSED CALL from {{3.from}}. We texted them back. Call them, or watch for their reply here. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": 1200,
+                          "name": "Tell the contractor"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 15,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"notify_contractor\",\"detail\":\"notify_contractor failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 1400,
+                              "name": "Alert S6: notify_contractor"
+                            }
+                          }
+                        },
+                        {
+                          "id": 16,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3000,
+                              "y": 1400
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 20,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"Missed caller\",\"phone\":\"{{3.from}}\",\"source\":\"missed_call\",\"service\":\"Missed phone call\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\",\"client\":[\"{{4.data.records[1].id}}\"],\"business_name\":\"{{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}\",\"twilio_from\":\"{{3.to}}\",\"owner_phone\":\"{{4.data.records[1].fields.owner_phone}}\",\"owner_email\":\"{{4.data.records[1].fields.owner_email}}\",\"from_email\":\"{{4.data.records[1].fields.from_email}}\",\"booking_phone\":\"{{4.data.records[1].fields.booking_phone}}\",\"timezone\":\"{{4.data.records[1].fields.timezone}}\",\"status\":\"Contacted\",\"sms_text\":\"Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out.\",\"ai_used\":\"false\",\"sms_ok\":\"true\",\"consent_text\":\"Caller phoned the business; one reply text\",\"consent_at\":\"{{now}}\",\"received_at\":\"{{now}}\",\"logged_at\":\"{{now}}\",\"follow_up_count\":1}}]}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2700,
+                          "y": 1600,
+                          "name": "Log lead to Airtable"
+                        }
+                      },
+                      "onerror": [
+                        {
+                          "id": 18,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 1800,
+                              "name": "Alert S6: airtable_log"
+                            }
+                          }
+                        },
+                        {
+                          "id": 19,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3000,
+                              "y": 1800
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 7,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": "200",
+                "body": "<Response></Response>",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/xml"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 1200,
+                  "name": "Call ended"
+                }
+              },
+              "filter": {
+                "name": "Answered, or not a LeadLock number",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.status}}",
+                      "o": "exist"
+                    },
+                    {
+                      "a": "{{3.status}}",
+                      "o": "text:notpattern",
+                      "b": "^(no-answer|busy|failed)$"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:equal",
+                      "b": "0"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 10,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

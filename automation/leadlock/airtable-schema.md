@@ -25,6 +25,9 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `turnstile_secret` | Single line text | (blank) | S1: only for a contractor with their own Turnstile widget; blank uses the shared secret in `fmr_config` |
 | `daily_cap` | Number (integer) | 50 | S1: leads per day before texting pauses (email only) and you're alerted. Blank = 50 |
 | `alert_if_quiet_days` | Number (integer) | 7 | S11: text you if this client gets no leads for this many days. Blank = off |
+| `forward_phone` | Phone | `+15125550111` | S7: where calls to the Twilio number ring first. Blank = `owner_phone` |
+| `weekly_report` | Checkbox | ✓ | S8: send the Monday results report |
+| `avg_job_value` | Currency | 1800 | S8: used to estimate the value of booked jobs. Blank = no dollar figure |
 
 ## Table `Leads` (one row per captured lead)
 
@@ -38,7 +41,7 @@ The scenarios copy the client's details onto each lead, so S4 and S5 can work fr
 | `service` | Long text | S3: what the lead asked for |
 | `message` | Long text | S3 |
 | `zip` | Single line text | S3 |
-| `source` | Single select: `website`, `facebook_ad` | S3 |
+| `source` | Single select: `website`, `facebook_ad`, `missed_call` | S3, S7 |
 | `campaign` | Single line text | S3 (UTM campaign or ad name) |
 | `client_id` | Single line text | S3 |
 | `client` | Link to `Clients` | S3 |
@@ -59,6 +62,8 @@ The scenarios copy the client's details onto each lead, so S4 and S5 can work fr
 | `follow_up_count` | Number (integer) | S3 sets 0, S4 sets 1 |
 | `followed_up_at` | Single line text | S4 |
 | `last_reply` | Long text | S5 |
+| `contractor_note` | Single line text | S5: from the contractor's reply code (Booked / Called, no answer / Not a fit) |
+| `contractor_note_at` | Single line text | S5 (ISO time) |
 | `replied_at` | Single line text | S5 |
 | `received_at` | Single line text | S1/S2 (ISO time the lead arrived) |
 | `logged_at` | Single line text | S3 (ISO time, just after the first text and email went out) |

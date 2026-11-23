@@ -1,5 +1,5 @@
 {
-  "name": "LeadLock S5 - Inbound SMS Replies",
+  "name": "LeadLock S5 - Inbound SMS Replies + Contractor Codes",
   "flow": [
     {
       "id": 1,
@@ -59,6 +59,14 @@
           {
             "name": "word",
             "value": "{{lower(replace(1.Body;/[^A-Za-z]/g;emptystring))}}"
+          },
+          {
+            "name": "code",
+            "value": "{{substring(replace(1.Body;/\\D/g;emptystring);0;1)}}"
+          },
+          {
+            "name": "last4",
+            "value": "{{substring(replace(1.Body;/\\D/g;emptystring);1;5)}}"
           }
         ],
         "scope": "roundtrip"
@@ -89,7 +97,7 @@
       "version": 3,
       "parameters": {},
       "mapper": {
-        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
         "serializeUrl": false,
         "method": "get",
         "headers": [
@@ -101,15 +109,7 @@
         "qs": [
           {
             "name": "filterByFormula",
-            "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}')"
-          },
-          {
-            "name": "sort[0][field]",
-            "value": "created_at"
-          },
-          {
-            "name": "sort[0][direction]",
-            "value": "desc"
+            "value": "{twilio_from}='{{3.to}}'"
           },
           {
             "name": "maxRecords",
@@ -134,12 +134,12 @@
         "designer": {
           "x": 900,
           "y": 0,
-          "name": "Find lead by phone"
+          "name": "Find client by number"
         }
       }
     },
     {
-      "id": 22,
+      "id": 57,
       "module": "builtin:BasicRouter",
       "version": 1,
       "parameters": {},
@@ -148,53 +148,35 @@
         "designer": {
           "x": 1200,
           "y": 0,
-          "name": "What kind of reply?"
+          "name": "Who texted?"
         }
       },
       "routes": [
         {
           "flow": [
             {
-              "id": 8,
-              "module": "http:ActionSendData",
-              "version": 3,
+              "id": 7,
+              "module": "util:SetVariables",
+              "version": 1,
               "parameters": {},
               "mapper": {
-                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
-                "serializeUrl": false,
-                "method": "patch",
-                "headers": [
+                "variables": [
                   {
-                    "name": "Authorization",
-                    "value": "Bearer {{2.airtable_token}}"
+                    "name": "mode",
+                    "value": "contractor"
                   }
                 ],
-                "qs": [],
-                "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
-                "shareCookies": false,
-                "ca": "",
-                "rejectUnauthorized": true,
-                "followRedirect": true,
-                "useQuerystring": false,
-                "gzip": true,
-                "useMtls": false,
-                "followAllRedirects": false,
-                "bodyType": "raw",
-                "contentType": "application/json",
-                "data": "{\"fields\":{\"status\":\"Opted Out\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+                "scope": "roundtrip"
               },
               "metadata": {
                 "designer": {
                   "x": 1500,
                   "y": 0,
-                  "name": "Mark Opted Out"
+                  "name": "Contractor texted"
                 }
               },
               "filter": {
-                "name": "Lead sent STOP",
+                "name": "Sender is the contractor",
                 "conditions": [
                   [
                     {
@@ -203,185 +185,1290 @@
                       "b": "0"
                     },
                     {
-                      "a": "{{3.word}}",
-                      "o": "text:pattern",
-                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                      "a": "{{3.from}}",
+                      "o": "text:equal",
+                      "b": "{{4.data.records[1].fields.owner_phone}}"
                     }
                   ]
                 ]
-              },
-              "onerror": [
-                {
-                  "id": 6,
-                  "module": "http:ActionSendData",
-                  "version": 3,
-                  "parameters": {},
-                  "mapper": {
-                    "url": "{{2.error_alert_url}}",
-                    "serializeUrl": false,
-                    "method": "post",
-                    "headers": [],
-                    "qs": [],
-                    "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
-                    "shareCookies": false,
-                    "ca": "",
-                    "rejectUnauthorized": true,
-                    "followRedirect": true,
-                    "useQuerystring": false,
-                    "gzip": true,
-                    "useMtls": false,
-                    "followAllRedirects": false,
-                    "bodyType": "raw",
-                    "contentType": "application/json",
-                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1500,
-                      "y": 200,
-                      "name": "Alert S6: update_lead"
-                    }
-                  }
-                },
-                {
-                  "id": 7,
-                  "module": "builtin:Break",
-                  "version": 1,
-                  "parameters": {},
-                  "mapper": {
-                    "retry": true,
-                    "count": "3",
-                    "interval": "15"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1800,
-                      "y": 200
-                    }
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "flow": [
+              }
+            },
             {
-              "id": 11,
-              "module": "http:ActionSendData",
-              "version": 3,
+              "id": 38,
+              "module": "builtin:BasicRouter",
+              "version": 1,
               "parameters": {},
-              "mapper": {
-                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
-                "serializeUrl": false,
-                "method": "patch",
-                "headers": [
-                  {
-                    "name": "Authorization",
-                    "value": "Bearer {{2.airtable_token}}"
-                  }
-                ],
-                "qs": [],
-                "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
-                "shareCookies": false,
-                "ca": "",
-                "rejectUnauthorized": true,
-                "followRedirect": true,
-                "useQuerystring": false,
-                "gzip": true,
-                "useMtls": false,
-                "followAllRedirects": false,
-                "bodyType": "raw",
-                "contentType": "application/json",
-                "data": "{\"fields\":{\"status\":\"Replied\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
-              },
+              "mapper": null,
               "metadata": {
                 "designer": {
-                  "x": 1500,
-                  "y": 400,
-                  "name": "Mark Replied"
+                  "x": 1800,
+                  "y": 0,
+                  "name": "Contractor command"
                 }
               },
-              "filter": {
-                "name": "Lead replied (was waiting)",
-                "conditions": [
-                  [
+              "routes": [
+                {
+                  "flow": [
                     {
-                      "a": "{{length(4.data.records)}}",
-                      "o": "number:greater",
-                      "b": "0"
+                      "id": 5,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+                        "serializeUrl": false,
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [
+                          {
+                            "name": "filterByFormula",
+                            "value": "AND({client_id}='{{4.data.records[1].fields.client_id}}',RIGHT({phone},4)='{{3.last4}}')"
+                          },
+                          {
+                            "name": "sort[0][field]",
+                            "value": "created_at"
+                          },
+                          {
+                            "name": "sort[0][direction]",
+                            "value": "desc"
+                          },
+                          {
+                            "name": "maxRecords",
+                            "value": "1"
+                          }
+                        ],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": ""
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 0,
+                          "name": "Find lead by last 4 digits"
+                        }
+                      },
+                      "filter": {
+                        "name": "Code + last 4 digits",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{3.code}}",
+                              "o": "text:pattern",
+                              "b": "^[123]$"
+                            },
+                            {
+                              "a": "{{3.last4}}",
+                              "o": "text:pattern",
+                              "b": "^\\d{4}$"
+                            }
+                          ]
+                        ]
+                      }
                     },
                     {
-                      "a": "{{3.word}}",
-                      "o": "text:notpattern",
-                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
-                    },
-                    {
-                      "a": "{{4.data.records[1].fields.status}}",
-                      "o": "text:pattern",
-                      "b": "^(Contacted|Followed Up)$"
+                      "id": 21,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": 0,
+                          "name": "Apply code"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 10,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{5.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"status\":\"Booked\",\"contractor_note\":\"Booked\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 0,
+                                  "name": "Code 1: Booked"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 1: Booked",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(5.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "1"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 8,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 200,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 9,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 200
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 13,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{5.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"contractor_note\":\"Called, no answer\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 400,
+                                  "name": "Code 2: called, no answer"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 2: called, no answer",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(5.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "2"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 11,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 600,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 12,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 600
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 16,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{5.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"status\":\"Dead\",\"contractor_note\":\"Not a fit\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 800,
+                                  "name": "Code 3: not a fit"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 3: not a fit",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(5.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "3"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 14,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1000,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 15,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 1000
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 18,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "x_www_form_urlencoded",
+                                "fields": [
+                                  {
+                                    "key": "To",
+                                    "value": "{{3.from}}"
+                                  },
+                                  {
+                                    "key": "From",
+                                    "value": "{{3.to}}"
+                                  },
+                                  {
+                                    "key": "Body",
+                                    "value": "Updated {{5.data.records[1].fields.name}} ({{5.data.records[1].fields.phone}}). 1=booked 2=no answer 3=not a fit."
+                                  }
+                                ]
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 1200,
+                                  "name": "Confirm to contractor"
+                                }
+                              },
+                              "filter": {
+                                "name": "Lead found",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(5.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 17,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": null,
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1400
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 20,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "x_www_form_urlencoded",
+                                "fields": [
+                                  {
+                                    "key": "To",
+                                    "value": "{{3.from}}"
+                                  },
+                                  {
+                                    "key": "From",
+                                    "value": "{{3.to}}"
+                                  },
+                                  {
+                                    "key": "Body",
+                                    "value": "LeadLock could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
+                                  }
+                                ]
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 1600,
+                                  "name": "Lead not found"
+                                }
+                              },
+                              "filter": {
+                                "name": "No lead found",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(5.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "0"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 19,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": null,
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1800
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
-                ]
-              },
-              "onerror": [
-                {
-                  "id": 9,
-                  "module": "http:ActionSendData",
-                  "version": 3,
-                  "parameters": {},
-                  "mapper": {
-                    "url": "{{2.error_alert_url}}",
-                    "serializeUrl": false,
-                    "method": "post",
-                    "headers": [],
-                    "qs": [],
-                    "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
-                    "shareCookies": false,
-                    "ca": "",
-                    "rejectUnauthorized": true,
-                    "followRedirect": true,
-                    "useQuerystring": false,
-                    "gzip": true,
-                    "useMtls": false,
-                    "followAllRedirects": false,
-                    "bodyType": "raw",
-                    "contentType": "application/json",
-                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1500,
-                      "y": 600,
-                      "name": "Alert S6: update_lead"
-                    }
-                  }
                 },
                 {
-                  "id": 10,
-                  "module": "builtin:Break",
-                  "version": 1,
-                  "parameters": {},
-                  "mapper": {
-                    "retry": true,
-                    "count": "3",
-                    "interval": "15"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1800,
-                      "y": 600
+                  "flow": [
+                    {
+                      "id": 6,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+                        "serializeUrl": false,
+                        "method": "get",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [
+                          {
+                            "name": "filterByFormula",
+                            "value": "AND({client_id}='{{4.data.records[1].fields.client_id}}',OR({status}='Contacted',{status}='Followed Up',{status}='Replied'))"
+                          },
+                          {
+                            "name": "sort[0][field]",
+                            "value": "created_at"
+                          },
+                          {
+                            "name": "sort[0][direction]",
+                            "value": "desc"
+                          },
+                          {
+                            "name": "maxRecords",
+                            "value": "1"
+                          }
+                        ],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": ""
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 400,
+                          "name": "Find latest open lead"
+                        }
+                      },
+                      "filter": {
+                        "name": "Code only",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{3.code}}",
+                              "o": "text:pattern",
+                              "b": "^[123]$"
+                            },
+                            {
+                              "a": "{{3.last4}}",
+                              "o": "notexist"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 35,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": null,
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": 400,
+                          "name": "Apply code"
+                        }
+                      },
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 24,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"status\":\"Booked\",\"contractor_note\":\"Booked\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 400,
+                                  "name": "Code 1: Booked"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 1: Booked",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "1"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 22,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 600,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 23,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 600
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 27,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"contractor_note\":\"Called, no answer\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 800,
+                                  "name": "Code 2: called, no answer"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 2: called, no answer",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "2"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 25,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1000,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 26,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 1000
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 30,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
+                                "serializeUrl": false,
+                                "method": "patch",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.airtable_token}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "",
+                                "authPass": "",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"typecast\":true,\"fields\":{\"status\":\"Dead\",\"contractor_note\":\"Not a fit\",\"contractor_note_at\":\"{{now}}\"}}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 1200,
+                                  "name": "Code 3: not a fit"
+                                }
+                              },
+                              "filter": {
+                                "name": "Code 3: not a fit",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    },
+                                    {
+                                      "a": "{{3.code}}",
+                                      "o": "text:equal",
+                                      "b": "3"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 28,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "authUser": "",
+                                    "authPass": "",
+                                    "timeout": "10",
+                                    "shareCookies": false,
+                                    "ca": "",
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"contractor_code\",\"detail\":\"contractor_code failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1400,
+                                      "name": "Alert S6: contractor_code"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 29,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": "3",
+                                    "interval": "15"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 1400
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 32,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "x_www_form_urlencoded",
+                                "fields": [
+                                  {
+                                    "key": "To",
+                                    "value": "{{3.from}}"
+                                  },
+                                  {
+                                    "key": "From",
+                                    "value": "{{3.to}}"
+                                  },
+                                  {
+                                    "key": "Body",
+                                    "value": "Updated {{6.data.records[1].fields.name}} ({{6.data.records[1].fields.phone}}). 1=booked 2=no answer 3=not a fit."
+                                  }
+                                ]
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 1600,
+                                  "name": "Confirm to contractor"
+                                }
+                              },
+                              "filter": {
+                                "name": "Lead found",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:greater",
+                                      "b": "0"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 31,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": null,
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 1800
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 34,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {},
+                              "mapper": {
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [],
+                                "qs": [],
+                                "parseResponse": true,
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
+                                "timeout": "",
+                                "shareCookies": false,
+                                "ca": "",
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "x_www_form_urlencoded",
+                                "fields": [
+                                  {
+                                    "key": "To",
+                                    "value": "{{3.from}}"
+                                  },
+                                  {
+                                    "key": "From",
+                                    "value": "{{3.to}}"
+                                  },
+                                  {
+                                    "key": "Body",
+                                    "value": "LeadLock could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
+                                  }
+                                ]
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 2700,
+                                  "y": 2000,
+                                  "name": "Lead not found"
+                                }
+                              },
+                              "filter": {
+                                "name": "No lead found",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{length(6.data.records)}}",
+                                      "o": "number:equal",
+                                      "b": "0"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 33,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": null,
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 2700,
+                                      "y": 2200
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
-                  }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 37,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "x_www_form_urlencoded",
+                        "fields": [
+                          {
+                            "key": "To",
+                            "value": "{{3.from}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{3.to}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "LeadLock codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142."
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 800,
+                          "name": "Explain the codes"
+                        }
+                      },
+                      "filter": {
+                        "name": "Not a code",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{3.code}}",
+                              "o": "text:notpattern",
+                              "b": "^[123]$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 36,
+                          "module": "builtin:Ignore",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": null,
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 1000
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -390,254 +1477,12 @@
         {
           "flow": [
             {
-              "id": 14,
+              "id": 39,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {},
               "mapper": {
-                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{4.data.records[1].id}}",
-                "serializeUrl": false,
-                "method": "patch",
-                "headers": [
-                  {
-                    "name": "Authorization",
-                    "value": "Bearer {{2.airtable_token}}"
-                  }
-                ],
-                "qs": [],
-                "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
-                "shareCookies": false,
-                "ca": "",
-                "rejectUnauthorized": true,
-                "followRedirect": true,
-                "useQuerystring": false,
-                "gzip": true,
-                "useMtls": false,
-                "followAllRedirects": false,
-                "bodyType": "raw",
-                "contentType": "application/json",
-                "data": "{\"fields\":{\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
-              },
-              "metadata": {
-                "designer": {
-                  "x": 1500,
-                  "y": 800,
-                  "name": "Save reply"
-                }
-              },
-              "filter": {
-                "name": "Lead replied (already handled)",
-                "conditions": [
-                  [
-                    {
-                      "a": "{{length(4.data.records)}}",
-                      "o": "number:greater",
-                      "b": "0"
-                    },
-                    {
-                      "a": "{{3.word}}",
-                      "o": "text:notpattern",
-                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
-                    },
-                    {
-                      "a": "{{4.data.records[1].fields.status}}",
-                      "o": "text:notpattern",
-                      "b": "^(Contacted|Followed Up)$"
-                    }
-                  ]
-                ]
-              },
-              "onerror": [
-                {
-                  "id": 12,
-                  "module": "http:ActionSendData",
-                  "version": 3,
-                  "parameters": {},
-                  "mapper": {
-                    "url": "{{2.error_alert_url}}",
-                    "serializeUrl": false,
-                    "method": "post",
-                    "headers": [],
-                    "qs": [],
-                    "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
-                    "shareCookies": false,
-                    "ca": "",
-                    "rejectUnauthorized": true,
-                    "followRedirect": true,
-                    "useQuerystring": false,
-                    "gzip": true,
-                    "useMtls": false,
-                    "followAllRedirects": false,
-                    "bodyType": "raw",
-                    "contentType": "application/json",
-                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1500,
-                      "y": 1000,
-                      "name": "Alert S6: update_lead"
-                    }
-                  }
-                },
-                {
-                  "id": 13,
-                  "module": "builtin:Break",
-                  "version": 1,
-                  "parameters": {},
-                  "mapper": {
-                    "retry": true,
-                    "count": "3",
-                    "interval": "15"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1800,
-                      "y": 1000
-                    }
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "flow": [
-            {
-              "id": 17,
-              "module": "http:ActionSendData",
-              "version": 3,
-              "parameters": {},
-              "mapper": {
-                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
-                "serializeUrl": false,
-                "method": "post",
-                "headers": [],
-                "qs": [],
-                "parseResponse": true,
-                "authUser": "{{2.twilio_api_key}}",
-                "authPass": "{{2.twilio_api_secret}}",
-                "timeout": "",
-                "shareCookies": false,
-                "ca": "",
-                "rejectUnauthorized": true,
-                "followRedirect": true,
-                "useQuerystring": false,
-                "gzip": true,
-                "useMtls": false,
-                "followAllRedirects": false,
-                "bodyType": "x_www_form_urlencoded",
-                "fields": [
-                  {
-                    "key": "To",
-                    "value": "{{4.data.records[1].fields.owner_phone}}"
-                  },
-                  {
-                    "key": "From",
-                    "value": "{{3.to}}"
-                  },
-                  {
-                    "key": "Body",
-                    "value": "Reply from {{4.data.records[1].fields.name}} ({{3.from}}): {{3.body}}"
-                  }
-                ]
-              },
-              "metadata": {
-                "designer": {
-                  "x": 1500,
-                  "y": 1200,
-                  "name": "Forward reply to contractor"
-                }
-              },
-              "filter": {
-                "name": "Lead found",
-                "conditions": [
-                  [
-                    {
-                      "a": "{{length(4.data.records)}}",
-                      "o": "number:greater",
-                      "b": "0"
-                    },
-                    {
-                      "a": "{{3.word}}",
-                      "o": "text:notpattern",
-                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
-                    }
-                  ]
-                ]
-              },
-              "onerror": [
-                {
-                  "id": 15,
-                  "module": "http:ActionSendData",
-                  "version": 3,
-                  "parameters": {},
-                  "mapper": {
-                    "url": "{{2.error_alert_url}}",
-                    "serializeUrl": false,
-                    "method": "post",
-                    "headers": [],
-                    "qs": [],
-                    "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
-                    "shareCookies": false,
-                    "ca": "",
-                    "rejectUnauthorized": true,
-                    "followRedirect": true,
-                    "useQuerystring": false,
-                    "gzip": true,
-                    "useMtls": false,
-                    "followAllRedirects": false,
-                    "bodyType": "raw",
-                    "contentType": "application/json",
-                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_reply\",\"detail\":\"forward_reply failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1500,
-                      "y": 1400,
-                      "name": "Alert S6: forward_reply"
-                    }
-                  }
-                },
-                {
-                  "id": 16,
-                  "module": "builtin:Break",
-                  "version": 1,
-                  "parameters": {},
-                  "mapper": {
-                    "retry": true,
-                    "count": "3",
-                    "interval": "15"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1800,
-                      "y": 1400
-                    }
-                  }
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "flow": [
-            {
-              "id": 5,
-              "module": "http:ActionSendData",
-              "version": 3,
-              "parameters": {},
-              "mapper": {
-                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
+                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
                 "serializeUrl": false,
                 "method": "get",
                 "headers": [
@@ -649,7 +1494,15 @@
                 "qs": [
                   {
                     "name": "filterByFormula",
-                    "value": "{twilio_from}='{{3.to}}'"
+                    "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}')"
+                  },
+                  {
+                    "name": "sort[0][field]",
+                    "value": "created_at"
+                  },
+                  {
+                    "name": "sort[0][direction]",
+                    "value": "desc"
                   },
                   {
                     "name": "maxRecords",
@@ -673,138 +1526,640 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 1600,
-                  "name": "Find client by number"
+                  "y": 400,
+                  "name": "Find lead by phone"
                 }
               },
               "filter": {
-                "name": "Unknown sender, not STOP",
+                "name": "Sender is not the contractor",
                 "conditions": [
                   [
                     {
-                      "a": "{{length(4.data.records)}}",
-                      "o": "number:equal",
-                      "b": "0"
-                    },
-                    {
-                      "a": "{{3.word}}",
-                      "o": "text:notpattern",
-                      "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                      "a": "{{3.from}}",
+                      "o": "text:notequal",
+                      "b": "{{4.data.records[1].fields.owner_phone}}"
                     }
                   ]
                 ]
               }
             },
             {
-              "id": 20,
-              "module": "http:ActionSendData",
-              "version": 3,
+              "id": 55,
+              "module": "builtin:BasicRouter",
+              "version": 1,
               "parameters": {},
-              "mapper": {
-                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
-                "serializeUrl": false,
-                "method": "post",
-                "headers": [],
-                "qs": [],
-                "parseResponse": true,
-                "authUser": "{{2.twilio_api_key}}",
-                "authPass": "{{2.twilio_api_secret}}",
-                "timeout": "",
-                "shareCookies": false,
-                "ca": "",
-                "rejectUnauthorized": true,
-                "followRedirect": true,
-                "useQuerystring": false,
-                "gzip": true,
-                "useMtls": false,
-                "followAllRedirects": false,
-                "bodyType": "x_www_form_urlencoded",
-                "fields": [
-                  {
-                    "key": "To",
-                    "value": "{{5.data.records[1].fields.owner_phone}}"
-                  },
-                  {
-                    "key": "From",
-                    "value": "{{3.to}}"
-                  },
-                  {
-                    "key": "Body",
-                    "value": "Text from unknown number {{3.from}}: {{3.body}}"
-                  }
-                ]
-              },
+              "mapper": null,
               "metadata": {
                 "designer": {
                   "x": 1800,
-                  "y": 1600,
-                  "name": "Forward unknown text to contractor"
+                  "y": 400,
+                  "name": "What kind of reply?"
                 }
               },
-              "filter": {
-                "name": "Client found",
-                "conditions": [
-                  [
+              "routes": [
+                {
+                  "flow": [
                     {
-                      "a": "{{length(5.data.records)}}",
-                      "o": "number:greater",
-                      "b": "0"
+                      "id": 42,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{39.data.records[1].id}}",
+                        "serializeUrl": false,
+                        "method": "patch",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"fields\":{\"status\":\"Opted Out\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 400,
+                          "name": "Mark Opted Out"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead sent STOP",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(39.data.records)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{3.word}}",
+                              "o": "text:pattern",
+                              "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 40,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 600,
+                              "name": "Alert S6: update_lead"
+                            }
+                          }
+                        },
+                        {
+                          "id": 41,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 600
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
-                ]
-              },
-              "onerror": [
-                {
-                  "id": 18,
-                  "module": "http:ActionSendData",
-                  "version": 3,
-                  "parameters": {},
-                  "mapper": {
-                    "url": "{{2.error_alert_url}}",
-                    "serializeUrl": false,
-                    "method": "post",
-                    "headers": [],
-                    "qs": [],
-                    "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
-                    "shareCookies": false,
-                    "ca": "",
-                    "rejectUnauthorized": true,
-                    "followRedirect": true,
-                    "useQuerystring": false,
-                    "gzip": true,
-                    "useMtls": false,
-                    "followAllRedirects": false,
-                    "bodyType": "raw",
-                    "contentType": "application/json",
-                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_unknown\",\"detail\":\"forward_unknown failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 1800,
-                      "y": 1800,
-                      "name": "Alert S6: forward_unknown"
-                    }
-                  }
                 },
                 {
-                  "id": 19,
-                  "module": "builtin:Break",
-                  "version": 1,
-                  "parameters": {},
-                  "mapper": {
-                    "retry": true,
-                    "count": "3",
-                    "interval": "15"
-                  },
-                  "metadata": {
-                    "designer": {
-                      "x": 2100,
-                      "y": 1800
+                  "flow": [
+                    {
+                      "id": 45,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{39.data.records[1].id}}",
+                        "serializeUrl": false,
+                        "method": "patch",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"fields\":{\"status\":\"Replied\",\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 800,
+                          "name": "Mark Replied"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead replied (was waiting)",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(39.data.records)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{3.word}}",
+                              "o": "text:notpattern",
+                              "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                            },
+                            {
+                              "a": "{{39.data.records[1].fields.status}}",
+                              "o": "text:pattern",
+                              "b": "^(Contacted|Followed Up)$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 43,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 1000,
+                              "name": "Alert S6: update_lead"
+                            }
+                          }
+                        },
+                        {
+                          "id": 44,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 1000
+                            }
+                          }
+                        }
+                      ]
                     }
-                  }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 48,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{39.data.records[1].id}}",
+                        "serializeUrl": false,
+                        "method": "patch",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.airtable_token}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "",
+                        "authPass": "",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"fields\":{\"last_reply\":\"{{3.body}}\",\"replied_at\":\"{{now}}\"}}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 1200,
+                          "name": "Save reply"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead replied (already handled)",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(39.data.records)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{3.word}}",
+                              "o": "text:notpattern",
+                              "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                            },
+                            {
+                              "a": "{{39.data.records[1].fields.status}}",
+                              "o": "text:notpattern",
+                              "b": "^(Contacted|Followed Up)$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 46,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"update_lead\",\"detail\":\"update_lead failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 1400,
+                              "name": "Alert S6: update_lead"
+                            }
+                          }
+                        },
+                        {
+                          "id": 47,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 1400
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 51,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "x_www_form_urlencoded",
+                        "fields": [
+                          {
+                            "key": "To",
+                            "value": "{{39.data.records[1].fields.owner_phone}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{3.to}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "Reply from {{39.data.records[1].fields.name}} ({{3.from}}): {{3.body}} | Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 1600,
+                          "name": "Forward reply to contractor"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead found",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(39.data.records)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{3.word}}",
+                              "o": "text:notpattern",
+                              "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 49,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_reply\",\"detail\":\"forward_reply failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 1800,
+                              "name": "Alert S6: forward_reply"
+                            }
+                          }
+                        },
+                        {
+                          "id": 50,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 1800
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 54,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {},
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "timeout": "",
+                        "shareCookies": false,
+                        "ca": "",
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "x_www_form_urlencoded",
+                        "fields": [
+                          {
+                            "key": "To",
+                            "value": "{{4.data.records[1].fields.owner_phone}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{3.to}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "Text from unknown number {{3.from}}: {{3.body}}"
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2100,
+                          "y": 2000,
+                          "name": "Forward unknown text to contractor"
+                        }
+                      },
+                      "filter": {
+                        "name": "Unknown sender, client known",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(39.data.records)}}",
+                              "o": "number:equal",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{length(4.data.records)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{3.word}}",
+                              "o": "text:notpattern",
+                              "b": "^(stop|stopall|unsubscribe|cancel|end|quit|revoke|optout)$"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 52,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {},
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "authUser": "",
+                            "authPass": "",
+                            "timeout": "10",
+                            "shareCookies": false,
+                            "ca": "",
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S5\",\"step\":\"forward_unknown\",\"detail\":\"forward_unknown failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2100,
+                              "y": 2200,
+                              "name": "Alert S6: forward_unknown"
+                            }
+                          }
+                        },
+                        {
+                          "id": 53,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": "3",
+                            "interval": "15"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 2200
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -813,7 +2168,7 @@
         {
           "flow": [
             {
-              "id": 21,
+              "id": 56,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -830,7 +2185,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 2000,
+                  "y": 800,
                   "name": "Reply to Twilio"
                 }
               }

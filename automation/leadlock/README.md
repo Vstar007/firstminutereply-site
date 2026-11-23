@@ -11,7 +11,9 @@ Website form ──▶ S1 Website Intake ──┐
 FB Lead Ads ───▶ S2 Facebook Intake ─┼──▶ S3 Process Lead ──▶ SMS + email to lead
                                      │     (Claude scores      ──▶ SMS to contractor (+ call if score > 75)
                                      │      and writes)        ──▶ Airtable Leads row
-Lead texts back ▶ S5 SMS Replies ────┘
+Lead texts back ▶ S5 SMS Replies ────┘   (contractor texts 1/2/3 → lead marked Booked / no answer / Dead)
+Missed call ────▶ S7 rings contractor 20s ──▶ no answer → text the caller + alert contractor + log lead
+Mondays ────────▶ S8 Weekly Report ──▶ each contractor: leads, reply speed, missed calls caught, booked
 Every hour ──────▶ S4 24h Follow-up ──▶ Claude follow-up ──▶ SMS + email ──▶ status = Followed Up
 Any failure ─────▶ S6 Error Alert ──▶ owner SMS + email + Airtable Errors row
 Daily ───────────▶ S10 Data Retention (delete old rows) · S11 Health Check (test lead + report)
@@ -23,7 +25,9 @@ Daily ───────────▶ S10 Data Retention (delete old rows) 
 | S2 Facebook Intake | Facebook Lead Ads "Watch leads" (ships as a test webhook) | Same checks as S1 without Turnstile, then hands off to S3 | Ad leads stop arriving |
 | S3 Process Lead | Internal webhook (secret key) | Claude scores the lead and writes the SMS, email and contractor summary. Messages are checked, then sent. A ready-made template is used if Claude fails or its text fails the checks. The lead is logged | Each failed step reports to S6. The other steps still run |
 | S4 24h Follow-up | Schedule, every 60 minutes | Finds leads still `Contacted` 24–72h after arrival, outside quiet hours (8am–9pm in the lead's time zone). Marks each `Followed Up` before sending, so nobody gets two | Follow-ups stop. Leads stay `Contacted` and will be picked up on the next healthy run |
-| S5 SMS Replies | Twilio incoming-message webhook (secret token) | Marks the lead `Replied` (or `Opted Out` on STOP) so no follow-up goes out, and forwards the reply to the contractor | Replies aren't forwarded and follow-ups may go to people who replied |
+| S5 SMS Replies | Twilio incoming-message webhook (secret token) | Marks the lead `Replied` (or `Opted Out` on STOP) so no follow-up goes out, and forwards the reply to the contractor. When the contractor texts `1` (booked), `2` (called, no answer) or `3` (not a fit), it updates their newest open lead. Adding the last 4 digits of the lead's phone (`1 0142`) picks a specific lead | Replies aren't forwarded and follow-ups may go to people who replied |
+| S7 Missed-Call Text-Back | Twilio incoming-call webhook (secret token) | Rings the contractor (`forward_phone`) for 20 seconds. If nobody answers, texts the caller once per 24h (mobiles only), alerts the contractor and logs a `missed_call` lead. No follow-up sequence | Callers who hang up are lost again, the biggest leak for trades |
+| S8 Weekly Report | Schedule, Mondays 8:00 | Texts and emails each contractor (with `weekly_report` on) last week's leads, average reply seconds, missed calls caught, and booked jobs with an estimated value | Contractors stop seeing proof it works, which drives cancellations |
 | S6 Error Alert | Internal webhook (secret key) | Logs the problem and texts and emails the system owner | Silent failures. Make also emails you when a scenario errors |
 | S10 Data Retention | Schedule, daily | Deletes Leads older than 18 months and Errors older than 90 days, as the privacy policy promises | Old personal data piles up past the stated retention |
 | S11 Daily Health Check | Schedule, daily 8:00 | Sends a test lead through S3 and confirms it reached Airtable. Counts the last 24h of errors, emails you a daily report (texts you on problems), and texts you when a watched client goes quiet | You stop hearing that the system is healthy. A missing daily email is itself the alarm |

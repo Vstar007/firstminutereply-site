@@ -86,13 +86,14 @@ In Make, open **Data stores**, choose **Add data store** and name it `fmr_config
 | `error_alert_url` | S6 webhook URL (fill in at step 4) |
 | `owner_phone` / `owner_email` | Where system error alerts go (you) |
 | `alert_from_number` / `alert_from_email` | Twilio number and verified SendGrid sender for alerts |
+| `missed_call_url` | S7 webhook URL (fill in after importing S7) |
 | `health_client_record_id` | The `rec…` id of the `leadlock-health` Clients row |
 | `health_email` | Where the daily test lead's email goes, e.g. `you+leadlock-health@gmail.com` |
 | `lead_retention_days` / `error_retention_days` | How long to keep data before S10 deletes it. Leave blank for the defaults: 548 days (18 months) for leads, 90 for errors |
 
 ## 4. Import the scenarios
 
-Import each file from [`blueprints/`](blueprints) in this order: **S6 → S3 → S1 → S2 → S5 → S4 → S10 → S11**. In Make, choose **Create a new scenario**, open the **⋯** menu and choose **Import Blueprint**.
+Import each file from [`blueprints/`](blueprints) in this order: **S6 → S3 → S1 → S2 → S5 → S7 → S4 → S8 → S10 → S11**. In Make, choose **Create a new scenario**, open the **⋯** menu and choose **Import Blueprint**.
 
 After each import:
 
@@ -110,7 +111,7 @@ After each import:
 4. **Check the scenario settings** (gear icon). These come in with the import; confirm them:
    - **Allow storing of incomplete executions** is ON. Failed texts and emails are then retried 3 times, 15 minutes apart, instead of lost.
    - **Number of consecutive errors** is 10.
-5. **Save the scenario** and turn scheduling **ON**. Webhook scenarios run "Immediately". Set S4 to every 60 minutes, S10 to daily at 3:00 and S11 to daily at 8:00.
+5. **Save the scenario** and turn scheduling **ON**. Webhook scenarios run "Immediately". Set S4 to every 60 minutes, S8 to Mondays at 8:00, S10 to daily at 3:00 and S11 to daily at 8:00.
 
 As you go, put the S6 URL into `fmr_config.error_alert_url` and the S3 URL into `fmr_config.process_lead_url`.
 
@@ -131,6 +132,16 @@ Webhook  <S5 webhook URL>?token=<twilio_inbound_token>   HTTP POST
 
 Leave Twilio's Advanced Opt-Out on, so STOP, HELP and START are handled by Twilio as well.
 
+**Missed-call text-back (S7).** On the same number's page, under **Voice → A call comes in**, set:
+
+```
+Webhook  <S7 webhook URL>?token=<twilio_inbound_token>   HTTP POST
+```
+
+Calls now ring the contractor's `forward_phone` (or `owner_phone`) for 20 seconds. Tell the contractor to save the Twilio number as their business line on Google, the website and the trucks, so customer calls go through it. Add the missed-call sample (message 4 in `templates/sample-messages.txt`) to the A2P campaign.
+
+**Contractor reply codes (S5).** Tell each contractor: reply to any LeadLock alert with `1` = booked, `2` = called, no answer, `3` = not a fit. It applies to the newest open lead. Adding the last 4 digits of the lead's phone picks a specific lead (`1 0142`). Texting anything else gets the instructions back.
+
 ## 7. Facebook Lead Ads (S2)
 
 S2 ships with a test webhook so it can be tested without Meta. To go live for a contractor:
@@ -143,8 +154,8 @@ S2 ships with a test webhook so it can be tested without Meta. To go live for a 
 
 ## 8. Add a new contractor (repeat per client)
 
-1. Add a `Clients` row with their Twilio number, sender email (domain authenticated in SendGrid), time zone, toggles, `form_hosts`, `daily_cap` and `alert_if_quiet_days`.
-2. Point their Twilio number's incoming webhook at S5 (step 6).
+1. Add a `Clients` row with their Twilio number, sender email (domain authenticated in SendGrid), time zone, toggles, `form_hosts`, `daily_cap`, `alert_if_quiet_days`, `forward_phone`, `weekly_report` and `avg_job_value`.
+2. Point their Twilio number's incoming message webhook at S5 and its incoming call webhook at S7 (step 6).
 3. Install the form snippet (step 5) and/or clone S2 for their Facebook page (step 7).
 4. Run the tests in step 9 with `FMR_CLIENT_ID` set to their `client_id`.
 
@@ -174,6 +185,9 @@ Then check these by hand:
   4. Run S4 again: nothing is sent.
   5. Change the search back to `>=24`.
 
+- **Missed call.** Call the Twilio number from your mobile and don't answer the forwarded call. Within about 30 seconds you get the text-back, the contractor gets a MISSED CALL alert, and a `missed_call` lead appears. Call again: no second text the same day.
+- **Reply codes.** From the contractor's phone, reply `1` to an alert: the newest open lead turns `Booked` and you get a confirmation. Reply `hello`: you get the code instructions.
+- **Weekly report.** Tick `weekly_report` on the test client and run S8 once: a text and email with last week's numbers arrive.
 - **Daily health check.** Run S11 once: an email titled "LeadLock daily check: test lead passed" arrives, and the test lead is deleted from Airtable again.
 - **Retention.** Run S10 once: it finishes with nothing to delete (all data is new).
 

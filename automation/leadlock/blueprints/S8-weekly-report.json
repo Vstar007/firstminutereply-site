@@ -1,0 +1,549 @@
+{
+  "name": "LeadLock S8 - Weekly Results Report (schedule: Mondays 8:00)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Clients",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({active},{weekly_report},{client_id}!='leadlock-health')"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Clients getting the report"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{2.data.records}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Each client"
+        }
+      },
+      "filter": {
+        "name": "Any clients",
+        "conditions": [
+          [
+            {
+              "a": "{{length(2.data.records)}}",
+              "o": "number:greater",
+              "b": "0"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<7)"
+          },
+          {
+            "name": "fields[]",
+            "value": "response_seconds"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Leads this week"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<7,{status}='Booked')"
+          },
+          {
+            "name": "fields[]",
+            "value": "response_seconds"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Booked this week"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{1.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<7,{source}='missed_call')"
+          },
+          {
+            "name": "fields[]",
+            "value": "response_seconds"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "authUser": "",
+        "authPass": "",
+        "timeout": "",
+        "shareCookies": false,
+        "ca": "",
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Missed calls caught"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "leads",
+            "value": "{{length(4.data.records)}}"
+          },
+          {
+            "name": "booked",
+            "value": "{{length(5.data.records)}}"
+          },
+          {
+            "name": "calls",
+            "value": "{{length(6.data.records)}}"
+          },
+          {
+            "name": "avg_seconds",
+            "value": "{{round(ifempty(average(map(4.data.records;fields.response_seconds));0))}}"
+          },
+          {
+            "name": "value",
+            "value": "{{formatNumber(length(5.data.records) * ifempty(3.fields.avg_job_value;0);0)}}"
+          }
+        ],
+        "scope": "roundtrip"
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Week in numbers"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 0,
+          "name": "Send report"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 10,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Messages.json",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "{{1.twilio_api_key}}",
+                "authPass": "{{1.twilio_api_secret}}",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "x_www_form_urlencoded",
+                "fields": [
+                  {
+                    "key": "To",
+                    "value": "{{3.fields.owner_phone}}"
+                  },
+                  {
+                    "key": "From",
+                    "value": "{{3.fields.twilio_from}}"
+                  },
+                  {
+                    "key": "Body",
+                    "value": "LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right."
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 0,
+                  "name": "Text the report"
+                }
+              },
+              "filter": {
+                "name": "Owner phone set",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.fields.owner_phone}}",
+                      "o": "exist"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 8,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{1.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S8\",\"step\":\"report_sms\",\"detail\":\"report_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2400,
+                      "y": 200,
+                      "name": "Alert S6: report_sms"
+                    }
+                  }
+                },
+                {
+                  "id": 9,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "15"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 200
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 13,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {},
+              "mapper": {
+                "url": "https://api.sendgrid.com/v3/mail/send",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.sendgrid_key}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "authUser": "",
+                "authPass": "",
+                "timeout": "",
+                "shareCookies": false,
+                "ca": "",
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{3.fields.owner_email}}\",\"name\":\"{{3.fields.business_name}}\"}]}],\"from\":{\"email\":\"{{1.alert_from_email}}\",\"name\":\"LeadLock\"},\"reply_to\":{\"email\":\"{{1.owner_email}}\"},\"subject\":\"Your LeadLock week: {{7.leads}} leads, {{7.booked}} booked\",\"content\":[{\"type\":\"text/plain\",\"value\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\"},{\"type\":\"text/html\",\"value\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\"}]}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 400,
+                  "name": "Email the report"
+                }
+              },
+              "filter": {
+                "name": "Owner email set",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.fields.owner_email}}",
+                      "o": "exist"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 11,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {},
+                  "mapper": {
+                    "url": "{{1.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "authUser": "",
+                    "authPass": "",
+                    "timeout": "10",
+                    "shareCookies": false,
+                    "ca": "",
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{1.internal_key}}\",\"scenario\":\"S8\",\"step\":\"report_email\",\"detail\":\"report_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"{{3.fields.client_id}}\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2400,
+                      "y": 600,
+                      "name": "Alert S6: report_email"
+                    }
+                  }
+                },
+                {
+                  "id": 12,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": "3",
+                    "interval": "15"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 10,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": true,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
