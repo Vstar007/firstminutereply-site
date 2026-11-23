@@ -163,10 +163,13 @@ def main():
         return
 
     dry = args.dry_run
+    wants = set(args.only or [])
+    need_s1 = not wants or bool(wants - {"facebook"})
+    need_s2 = not wants or "facebook" in wants
     cfg = {
-        "s1": env("FMR_S1_URL", not dry, "https://hook.example/S1"),
-        "s2": env("FMR_S2_URL", not dry, "https://hook.example/S2"),
-        "internal_key": env("FMR_INTERNAL_KEY", not dry, "<internal_key>"),
+        "s1": env("FMR_S1_URL", not dry and need_s1, "https://hook.example/S1"),
+        "s2": env("FMR_S2_URL", not dry and need_s2, "https://hook.example/S2"),
+        "internal_key": env("FMR_INTERNAL_KEY", not dry and need_s2, "<internal_key>"),
         "client": env("FMR_CLIENT_ID", not dry, "test-client"),
         "phone": env("FMR_TEST_PHONE", not dry, "+15125550142"),
         "email": env("FMR_TEST_EMAIL", not dry, "you@example.com"),

@@ -1,0 +1,312 @@
+"""Verification checks for the gated LeadLock setup (automation/leadlock/SETUP.md).
+
+Each check prints PASS or FAIL and exits non-zero on FAIL. Standard library only.
+Keys come from environment variables set in the current PowerShell window; nothing is saved.
+
+  keys-gone                 0.1  no plain-text key files left in the AI-Business folder
+  twilio                    1.1  Twilio API key works (read-only: lists your numbers)
+  anthropic                 1.4  Anthropic key works (one tiny request, < $0.01)
+  sendgrid --from ADDRESS   1.5  sends one test email to FMR_TEST_EMAIL
+  airtable [--client ID]    2.1/2.2  tables + fields match airtable-schema.md; Clients rows are set up
+  sample URL --shape s3|s6  3.x  post one sample so a new Make webhook learns its fields
+  s6                        3.1  S6 logs a test alert to Errors (and texts/emails you)
+  s3                        3.2  S3 answers a test lead and logs it
+  lead --email/--phone      4.x/6.1  show a lead's status, reply speed and notes
+  old-webhook               6.2  the old public Make webhook no longer accepts data
+
+Environment variables per check are listed in SETUP.md next to each step.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_DOC = ROOT / "automation" / "leadlock" / "airtable-schema.md"
+OLD_WEBHOOK = "https://hook.us2.make.com/v81x9ipidf4uemcairdjwes60tvqkc4e"
+KEY_FILES = ["ClaudeAPIKey.txt", "Sengrid API Key.txt", "AIrtable-Token.txt", "Leadlock-Real API.txt"]
+
+
+# --------------------------------------------------------------------------- helpers
+def need(*names: str) -> list[str]:
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        sys.exit("FAIL: set these first in this PowerShell window: " + ", ".join("$env:" + n for n in missing))
+    return [os.environ[n] for n in names]
+
+
+def call(url, *, method="GET", body=None, headers=None, form=None, timeout=30):
+    data, hdrs = None, dict(headers or {})
+    if body is not None:
+        data, hdrs["Content-Type"] = json.dumps(body).encode(), "application/json"
+    elif form is not None:
+        data, hdrs["Content-Type"] = urllib.parse.urlencode(form).encode(), "application/x-www-form-urlencoded"
+    req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode() or "{}"
+            return r.status, (json.loads(raw) if raw.strip().startswith(("{", "[")) else raw)
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode(errors="replace")
+        try:
+            return e.code, json.loads(raw)
+        except ValueError:
+            return e.code, raw
+
+
+def done(ok: bool, msg: str):
+    print(("PASS: " if ok else "FAIL: ") + msg)
+    sys.exit(0 if ok else 1)
+
+
+def airtable_get(path, params=None):
+    token, base = need("AIRTABLE_TOKEN", "AIRTABLE_BASE_ID")
+    url = f"https://api.airtable.com/v0/{base}/{path}"
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    return call(url, headers={"Authorization": f"Bearer {token}"})
+
+
+def find_leads(formula):
+    status, data = airtable_get("Leads", {"filterByFormula": formula})
+    if status != 200:
+        sys.exit(f"FAIL: Airtable returned {status}: {data}")
+    return data.get("records", [])
+
+
+def tagged(email, tag):
+    local, _, domain = email.partition("@")
+    return f"{local}+{tag}@{domain}"
+
+
+# --------------------------------------------------------------------------- checks
+def keys_gone(a):
+    folder = Path(a.folder) if a.folder else next(
+        (p for p in Path(__file__).resolve().parents if p.name.lower() == "ai-business"), Path.cwd())
+    if not folder.is_dir():
+        sys.exit(f"FAIL: folder not found: {folder}. Pass --folder <path to AI-Business>.")
+    found = [n for n in KEY_FILES if (folder / n).exists()]
+    suspicious = [p.name for p in folder.glob("*.txt")
+                  if re.search(r"key|token|secret|api", p.name, re.I) and p.name not in found]
+    print(f"Checked {folder}")
+    for n in found + suspicious:
+        print("  still there:", n)
+    done(not found and not suspicious, "no plain-text key files found" if not (found or suspicious)
+         else "delete the files listed above (after their keys are revoked), then empty the Recycle Bin")
+
+
+def twilio(a):
+    sid, key, secret = need("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET")
+    auth = base64.b64encode(f"{key}:{secret}".encode()).decode()
+    status, data = call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/IncomingPhoneNumbers.json",
+                        headers={"Authorization": "Basic " + auth})
+    if status != 200:
+        done(False, f"Twilio returned {status}: {data}")
+    nums = [n["phone_number"] for n in data.get("incoming_phone_numbers", [])]
+    print("Numbers on the account:", ", ".join(nums) or "(none)")
+    done(True, "Twilio API key works")
+
+
+def anthropic(a):
+    (key,) = need("ANTHROPIC_API_KEY")
+    status, data = call("https://api.anthropic.com/v1/messages", method="POST",
+                        headers={"x-api-key": key, "anthropic-version": "2026-10-21"},
+                        body={"model": "claude-sonnet-5-5", "max_tokens": 16,
+                              "messages": [{"role": "user", "content": "Reply with the word OK."}]})
+    done(status == 200, "Anthropic key works" if status == 200 else f"Anthropic returned {status}: {data}")
+
+
+def sendgrid(a):
+    key, to = need("SENDGRID_KEY", "FMR_TEST_EMAIL")
+    status, data = call("https://api.sendgrid.com/v3/mail/send", method="POST",
+                        headers={"Authorization": f"Bearer {key}"},
+                        body={"personalizations": [{"to": [{"email": to}]}],
+                              "from": {"email": a.sender, "name": "LeadLock setup check"},
+                              "subject": "LeadLock setup check: SendGrid works",
+                              "content": [{"type": "text/plain",
+                                           "value": "If this is in your inbox (not spam), step 1.5 is done."}]})
+    done(status == 202, f"SendGrid accepted the email. Check {to}: it must be in the inbox, not spam"
+         if status == 202 else f"SendGrid returned {status}: {data}")
+
+
+def expected_schema():
+    tables, current = {}, None
+    for line in SCHEMA_DOC.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"## Table `(\w+)`", line)
+        if m:
+            current = tables.setdefault(m.group(1), [])
+            continue
+        if line.startswith("## "):
+            current = None
+        if current is not None and line.startswith("| `"):
+            first_cell = line.split("|")[1]
+            current += re.findall(r"`([a-z_]+)`", first_cell)
+    return tables
+
+
+def airtable(a):
+    token, base = need("AIRTABLE_TOKEN", "AIRTABLE_BASE_ID")
+    status, data = call(f"https://api.airtable.com/v0/meta/bases/{base}/tables",
+                        headers={"Authorization": f"Bearer {token}"})
+    if status != 200:
+        done(False, f"Airtable returned {status}: {data}. The token needs the schema.bases:read scope "
+                    "and access to this base.")
+    have = {t["name"]: {f["name"] for f in t["fields"]} for t in data["tables"]}
+    ok = True
+    for table, fields in expected_schema().items():
+        if table not in have:
+            print(f"  FAIL table {table}: missing")
+            ok = False
+            continue
+        missing = [f for f in fields if f not in have[table]]
+        print(f"  {'PASS' if not missing else 'FAIL'} table {table}: {len(fields) - len(missing)}/{len(fields)} fields"
+              + (f"; missing: {', '.join(missing)}" if missing else ""))
+        ok &= not missing
+    if not ok:
+        done(False, "fix the tables/fields above (names must match airtable-schema.md exactly)")
+
+    status, data = airtable_get("Clients")
+    rows = {r["fields"].get("client_id"): r for r in data.get("records", [])}
+    wanted = [a.client] if a.client else ["firstminutereply", "leadlock-health"]
+    for cid in wanted:
+        r = rows.get(cid)
+        if not r:
+            print(f"  FAIL Clients row {cid}: not found")
+            ok = False
+            continue
+        f, problems = r["fields"], []
+        if not f.get("active"):
+            problems.append("active not ticked")
+        if not f.get("from_email"):
+            problems.append("from_email blank")
+        if cid == "leadlock-health":
+            if f.get("owner_phone"):
+                problems.append("owner_phone must be blank")
+            if f.get("followup_enabled") or f.get("weekly_report") or f.get("urgent_call"):
+                problems.append("followup_enabled, weekly_report and urgent_call must be unticked")
+        else:
+            for need_f in ("business_name", "twilio_from", "owner_phone", "form_hosts", "timezone"):
+                if not f.get(need_f):
+                    problems.append(f"{need_f} blank")
+            if f.get("twilio_from") and not re.fullmatch(r"\+1\d{10}", f["twilio_from"]):
+                problems.append("twilio_from must look like +17193012546")
+        print(f"  {'PASS' if not problems else 'FAIL'} Clients row {cid} (record id {r['id']})"
+              + (": " + "; ".join(problems) if problems else ""))
+        ok &= not problems
+    done(ok, "Airtable base matches the schema and the Clients rows are set up" if ok
+         else "fix the items marked FAIL above")
+
+
+def sample(a):
+    shapes = {
+        "s3": {"auth": "sample", "client_record_id": "recSAMPLE000000000", "client_id": "sample",
+               "name": "Sample Lead", "email": "sample@example.com", "phone": "+15125550142", "sms_ok": "false",
+               "consent_text": "sample", "company": "", "service": "AC not cooling", "message": "sample",
+               "zip": "78701", "source": "website", "campaign": "", "dedupe_key": "sample", "received_at": "now"},
+        "s6": {"auth": "sample", "scenario": "sample", "step": "sample", "detail": "sample",
+               "lead_email": "", "lead_phone": "", "client_id": ""},
+    }
+    status, _ = call(a.url, method="POST", body=shapes[a.shape])
+    print(f"HTTP {status}. The sample uses a wrong auth key on purpose, so the scenario stops at its first "
+          "filter. It's only for teaching the webhook its fields.")
+
+
+def s6(a):
+    url, key = need("FMR_S6_URL", "FMR_INTERNAL_KEY")
+    tag = "setup_check_" + uuid.uuid4().hex[:6]
+    status, _ = call(url, method="POST", body={"auth": key, "scenario": "setup", "step": tag,
+                                               "detail": "LeadLock setup check 3.1 - you can ignore this",
+                                               "lead_email": "", "lead_phone": "", "client_id": "setup"})
+    if status >= 400:
+        done(False, f"S6 webhook returned HTTP {status}")
+    for _ in range(12):
+        time.sleep(5)
+        st, data = airtable_get("Errors", {"filterByFormula": f"{{step}}='{tag}'"})
+        if st == 200 and data.get("records"):
+            done(True, "Errors row found. Also confirm the text and email reached you")
+    done(False, "no Errors row after 60s. Open S6's execution history in Make to see where it stopped")
+
+
+def s3(a):
+    url, key, rec, phone, email = need("FMR_S3_URL", "FMR_INTERNAL_KEY", "FMR_CLIENT_RECORD_ID",
+                                       "FMR_TEST_PHONE", "FMR_TEST_EMAIL")
+    lead_email = tagged(email, "ll-s3-" + uuid.uuid4().hex[:6])
+    payload = {"auth": key, "client_record_id": rec, "client_id": "firstminutereply", "name": "Setup Check",
+               "email": lead_email, "phone": phone, "sms_ok": "true", "consent_text": "Setup check",
+               "company": "", "service": "AC not cooling", "message": "Upstairs is 84 degrees.",
+               "zip": "80903", "source": "website", "campaign": "setup-check",
+               "dedupe_key": "setup|" + lead_email, "received_at": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}
+    status, _ = call(url, method="POST", body=payload)
+    if status >= 400:
+        done(False, f"S3 webhook returned HTTP {status}")
+    for _ in range(18):
+        time.sleep(5)
+        rows = find_leads(f"{{email}}='{lead_email}'")
+        if rows:
+            f = rows[0]["fields"]
+            print(f"  status={f.get('status')} ai_used={f.get('ai_used')} response_seconds={f.get('response_seconds')}")
+            print(f"  sms_text={f.get('sms_text', '')!r}")
+            ok = f.get("status") == "Contacted" and f.get("ai_used") == "true"
+            done(ok, "S3 answered and logged the lead. Confirm the text, email and contractor alert arrived"
+                 if ok else "lead logged but not as expected (ai_used false means Claude failed; check S6 alerts)")
+    done(False, "no Leads row after 90s. Open S3's execution history in Make to see where it stopped")
+
+
+def lead(a):
+    parts = []
+    if a.email:
+        parts.append(f"{{email}}='{a.email}'")
+    if a.phone:
+        parts.append(f"{{phone}}='{a.phone}'")
+    if a.source:
+        parts.append(f"{{source}}='{a.source}'")
+    if not parts:
+        sys.exit("Give --email or --phone")
+    rows = find_leads("AND(" + ",".join(parts) + ")")
+    for r in rows:
+        f = r["fields"]
+        print(f"- {f.get('name')} {f.get('phone', '')} {f.get('email', '')} | status: {f.get('status')} | "
+              f"source: {f.get('source')} | response_seconds: {f.get('response_seconds')} | "
+              f"contractor_note: {f.get('contractor_note', '')} | follow_up_count: {f.get('follow_up_count')}")
+    print(f"{len(rows)} row(s)")
+
+
+def old_webhook(a):
+    status, body = call(OLD_WEBHOOK, method="POST", body={"setup_check": "old webhook should be gone"})
+    gone = status in (404, 410) or "no scenario listening" in str(body).lower()
+    done(gone, "old webhook is gone" if gone
+         else f"old webhook still answers (HTTP {status}: {str(body)[:80]}). Delete the old scenario and its webhook in Make")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("keys-gone"); p.add_argument("--folder"); p.set_defaults(fn=keys_gone)
+    sub.add_parser("twilio").set_defaults(fn=twilio)
+    sub.add_parser("anthropic").set_defaults(fn=anthropic)
+    p = sub.add_parser("sendgrid"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=sendgrid)
+    p = sub.add_parser("airtable"); p.add_argument("--client"); p.set_defaults(fn=airtable)
+    p = sub.add_parser("sample"); p.add_argument("url"); p.add_argument("--shape", choices=["s3", "s6"], required=True)
+    p.set_defaults(fn=sample)
+    sub.add_parser("s6").set_defaults(fn=s6)
+    sub.add_parser("s3").set_defaults(fn=s3)
+    p = sub.add_parser("lead"); p.add_argument("--email"); p.add_argument("--phone"); p.add_argument("--source")
+    p.set_defaults(fn=lead)
+    sub.add_parser("old-webhook").set_defaults(fn=old_webhook)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
