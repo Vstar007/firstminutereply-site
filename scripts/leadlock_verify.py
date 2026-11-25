@@ -1,11 +1,13 @@
 """Verification checks for the gated LeadLock setup (automation/leadlock/SETUP.md).
 
 Each check prints PASS or FAIL and exits non-zero on FAIL. Standard library only.
-Keys come from environment variables set in the current PowerShell window; nothing is saved.
+Keys come from this PowerShell window ($env:...) or, if not set there, from Windows Credential
+Manager (saved with scripts/leadlock_secrets.py). Keys are never printed.
 
   new-keys                  0.1  new Anthropic/SendGrid/Airtable keys work, with only the needed permissions
   old-keys                  0.1  every old key in the .txt files is rejected (run BEFORE deleting them)
   keys-gone                 0.1  no plain-text key files left in the AI-Business folder
+  retired --service NAME    rotation  the old key you paste (hidden) is rejected by the service
   twilio                    1.1  Twilio API key works (read-only: lists your numbers)
   anthropic                 1.4  Anthropic key works (one tiny request, < $0.01)
   sendgrid --from ADDRESS   1.5  sends one test email to FMR_TEST_EMAIL
@@ -41,11 +43,38 @@ KEY_FILES = ["ClaudeAPIKey.txt", "Sengrid API Key.txt", "AIrtable-Token.txt", "L
 
 
 # --------------------------------------------------------------------------- helpers
+# Secrets are read from this PowerShell window first, then from Windows Credential Manager
+# (saved with scripts/leadlock_secrets.py). Non-secret settings (URLs, ids) come from env vars only.
+KEYRING_NAMES = {
+    "ANTHROPIC_API_KEY": "anthropic", "SENDGRID_KEY": "sendgrid", "AIRTABLE_TOKEN": "airtable",
+    "TWILIO_ACCOUNT_SID": "twilio_account_sid", "TWILIO_API_KEY": "twilio_api_key",
+    "TWILIO_API_SECRET": "twilio_api_secret", "FMR_INTERNAL_KEY": "internal_key",
+}
+
+
+def _from_keyring(env_name: str):
+    name = KEYRING_NAMES.get(env_name)
+    if not name:
+        return None
+    try:
+        import keyring
+        return keyring.get_password("LeadLock", name)
+    except Exception:
+        return None
+
+
 def need(*names: str) -> list[str]:
-    missing = [n for n in names if not os.environ.get(n)]
+    values = {n: os.environ.get(n) or _from_keyring(n) for n in names}
+    missing = [n for n, v in values.items() if not v]
     if missing:
-        sys.exit("FAIL: set these first in this PowerShell window: " + ", ".join("$env:" + n for n in missing))
-    return [os.environ[n] for n in names]
+        hints = []
+        for n in missing:
+            if n in KEYRING_NAMES:
+                hints.append(f"python scripts/leadlock_secrets.py set {KEYRING_NAMES[n]}")
+            else:
+                hints.append(f'$env:{n}="..."')
+        sys.exit("FAIL: missing " + ", ".join(missing) + ". Provide them with:\n  " + "\n  ".join(hints))
+    return [values[n] for n in names]
 
 
 def call(url, *, method="GET", body=None, headers=None, form=None, timeout=30):
@@ -160,6 +189,18 @@ def old_keys(a):
                       f"{'STILL WORKS - revoke it' if alive else f'rejected (HTTP {status})'}")
     done(ok and checked > 0, "every old key is rejected. You can delete the .txt files now" if ok and checked
          else ("no old key files left to test" if not checked else "revoke the keys marked FAIL, then run this again"))
+
+
+def retired(a):
+    """During a rotation: prove the OLD key (typed hidden, never stored) is now rejected."""
+    import getpass
+    service = {"anthropic": "Anthropic", "sendgrid": "SendGrid", "airtable": "Airtable"}[a.service]
+    old = getpass.getpass(f"Paste the OLD {service} key (hidden; it is not saved anywhere): ").strip()
+    if not old:
+        sys.exit("FAIL: nothing entered")
+    status, _ = WHOAMI[service](old)
+    done(status != 200, f"the old {service} key is rejected (HTTP {status})" if status != 200
+         else f"the old {service} key STILL WORKS - revoke it in {service}, then run this again")
 
 
 def new_keys(a):
@@ -377,6 +418,9 @@ def main():
     p = sub.add_parser("keys-gone"); p.add_argument("--folder"); p.set_defaults(fn=keys_gone)
     p = sub.add_parser("old-keys"); p.add_argument("--folder"); p.set_defaults(fn=old_keys)
     sub.add_parser("new-keys").set_defaults(fn=new_keys)
+    p = sub.add_parser("retired", help="rotation: prove an old key is rejected")
+    p.add_argument("--service", choices=["anthropic", "sendgrid", "airtable"], required=True)
+    p.set_defaults(fn=retired)
     sub.add_parser("twilio").set_defaults(fn=twilio)
     sub.add_parser("anthropic").set_defaults(fn=anthropic)
     p = sub.add_parser("sendgrid"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=sendgrid)

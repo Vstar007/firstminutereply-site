@@ -36,6 +36,7 @@ Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email
 
 ## Security model
 
+- **Where keys live.** Bitwarden holds the master copy, Make's `fmr_config` the live copy, and Windows Credential Manager the copy for the check scripts (`scripts/leadlock_secrets.py`). Keys rotate every 90 days; see "Key storage, security and rotation" in [SETUP.md](SETUP.md).
 - **No secrets in code or blueprints.** Every key lives in the Make data store `fmr_config`, which is encrypted at rest and visible only to your Make team. The website holds only the public S1 webhook URL, a public `client_id` and the public Turnstile site key.
 - **The public entry point is S1 only.** It first checks the client is active. It then verifies the Cloudflare Turnstile token server-side, confirms the token came from one of the client's own websites (`form_hosts`), and rejects duplicates. Past the client's `daily_cap` it stops texting and alerts you. Nothing gets texted until Twilio Lookup confirms a mobile number and the lead has ticked the SMS consent box.
 - **Internal webhooks (S3, S6) need `internal_key`.** S5 needs `twilio_inbound_token` in its URL. Requests without them are dropped at the first filter.

@@ -8,14 +8,78 @@
 - Track progress on the **Setup progress** sheet in `AI-Business\LeadLock_Cost_Tracker.xlsx`. Each row stays Locked until the row above it is Verified.
 
 **Ground rules.**
-- You enter every key yourself, in each service's own website or in Make. Keys never go into this repo, the website, chat or a `.txt` file; they go only into your password manager.
-- Verification commands read keys from environment variables that last only as long as the PowerShell window is open.
+- You enter every key yourself, in each service's own website or in Make. Keys never go into this repo, the website, chat or a `.txt` file. Each key lives in Bitwarden, Make's `fmr_config` and Windows Credential Manager, as described in "Key storage, security and rotation" below.
+- Verification commands read keys from Windows Credential Manager, saved with `scripts/leadlock_secrets.py`. You can also set them for one PowerShell window with `$env:NAME="..."`.
 
 **Time.** Roughly 1–2 hours per phase. There is also one wait you can't speed up: Twilio's approval of the texting campaign (A2P 10DLC), which takes days to weeks. Phase 0 starts that clock, and Phases 1–2 fill the wait.
 
 Commands assume a PowerShell window in the folder that holds this repo's `scripts/` folder. Until this branch is merged into `main`, that is `FirstminuteReply\.claude\worktrees\hvac-plumbing-lead-automation-7f8782`; after the merge, it's `FirstminuteReply` itself. Two helper scripts live in `scripts/`:
 - `leadlock_verify.py` runs the checks in this guide.
 - `leadlock_test.py` runs the end-to-end lead tests.
+
+---
+
+## Key storage, security and rotation (read before Phase 0)
+
+### Where each key lives
+LeadLock runs in Make's cloud, so it can't read anything stored on your PC. That's why each key is kept in three places, each with one job.
+
+| Job | Where | Protected by | Cost |
+|---|---|---|---|
+| Master copy of every key: backup, and recovery if the laptop is lost | **Bitwarden** (free plan) | Encryption, your master password, two-factor login | $0 |
+| What the live system uses | **Make data store `fmr_config`** | Make's encryption, your Make login with two-factor; you're the only member | $0, included in your Make plan |
+| What the check scripts on this PC use | **Windows Credential Manager**, through `scripts/leadlock_secrets.py` | Windows encryption, tied to your Windows login | $0, built into Windows |
+
+**Make access rule:** the data store shows its values to anyone in your Make organization. It's acceptable only while you are the only member. Before you add anyone, switch the keys to Make Keychain connections. Ask Claude to update the blueprints when that day comes.
+
+### Options considered
+
+| Option | Cost | Why or why not |
+|---|---|---|
+| Permanent environment variable (`setx`) | $0 | **No.** Plain text in the Windows registry, readable by any program you run, and it leaks into child programs and crash logs |
+| Environment variable for one window (`$env:X="..."`) | $0 | Fine for a one-off check. It's gone when the window closes, but you paste every time |
+| Config file in your user profile (e.g. `C:\Users\Animv\.leadlock\config.json`) | $0 | **No.** Plain text on disk, the same problem as the old `.txt` files: easy to sync, back up, copy or commit by mistake |
+| **Windows Credential Manager** (via `keyring`) | $0 | **Chosen for the PC.** Encrypted, readable only by your Windows account, read automatically by the scripts |
+| Bitwarden command-line tool | $0 | Good, but asks for the master password every session |
+| **Bitwarden** (free) | $0 | **Chosen as the master copy** |
+| Bitwarden Premium / 1Password / Proton Pass | ~$10 / ~$36 a year / free–paid | Equally safe; not needed |
+| KeePassXC | $0 | One encrypted file; you manage its backups |
+| **Make data store** | $0 | **Chosen for the live system**, under the access rule above |
+| Make Keychain | $0 | Hides values even from you, but adds about 25 setup clicks, and every rotation updates each connection. Switch to it if your Make team grows |
+| Make custom variables | Higher Make plan | No security gain over the data store |
+| Cloud secrets services (AWS, Azure, Doppler) | ~$0–5/month | Make would need another key to reach them. Overkill for one person |
+
+### What this costs your automation system
+- **Money:** $0 a month added.
+- **Make operations:** each scenario run uses 1 operation to read `fmr_config`, about 750 of your 10,000 operations a month. That's already in the cost tracker's estimates.
+- **Your time:** about 20–30 minutes every 90 days to rotate the keys.
+
+### Security rules
+1. **Least privilege.** Each key gets only what LeadLock needs:
+   - SendGrid: Mail Send only
+   - Airtable: 3 scopes, on the LeadLock base only
+   - Twilio: an API key, never the main Auth Token
+2. **One named key per purpose** (`LeadLock Make`), so it can be revoked without breaking anything else.
+3. **Keys never go** in a file, email, chat, spreadsheet, screenshot or this repo. Never paste one to Claude.
+4. **Hidden entry.** `leadlock_secrets.py set` hides what you paste, so keys never appear on screen or in PowerShell history.
+5. **Two-factor login** on Bitwarden, Make, Windows, and every service account.
+6. **Leak response.** If a key might have leaked, rotate it now (below). Don't wait for the 90 days.
+
+### Rotating a key (every 90 days, or immediately after a suspected leak)
+Do the steps in order. Each one has a check.
+
+| # | Do | Check |
+|---|---|---|
+| 1 | Create a new key in the service, named `LeadLock Make`, with the same limited permissions | It's listed in the service |
+| 2 | Save it in Bitwarden. Note the date in the entry | Bitwarden entry updated |
+| 3 | Update the matching field in Make → Data stores → `fmr_config` → `main` | Field shows the new value |
+| 4 | `python scripts/leadlock_secrets.py set <name>` | Prints `PASS: saved` |
+| 5 | `python scripts/leadlock_verify.py new-keys`. After Phase 3, also run `leadlock_verify.py s6` | `PASS` (and the S6 test alert arrives) |
+| 6 | Revoke the **old** key in the service | Only the new key is listed |
+| 7 | `python scripts/leadlock_verify.py retired --service <name>`, pasting the old key (hidden; not saved) | `PASS: the old key is rejected` |
+| 8 | `python scripts/leadlock_secrets.py rotated <name>`, then update **Last rotated** in the tracker's **Key rotation** sheet | Sheet shows OK |
+
+To see what's due at any time, run `python scripts/leadlock_secrets.py status`. The Key rotation sheet shows the same.
 
 ---
 
@@ -29,36 +93,39 @@ Four keys sit in plain-text files in `AI-Business`. A check on 2026-11-25 found:
 - `Leadlock-Real API.txt` is a **live Anthropic key**.
 - `AIrtable-Token.txt` and `Sengrid API Key.txt` are **live**.
 
-Do the parts below in order. Each part has its own check, and you don't start the next part until it passes.
+Do the parts in order. Each has its own check, and you don't start the next part until it passes. Where each key goes is explained in "Key storage, security and rotation" above.
 
-**Part A: set up a password manager**
-1. Install **Bitwarden** (free) on your computer and phone, or use 1Password if you prefer.
-2. Create the account with a long master password, a 4–5 word phrase you don't use anywhere else.
-3. Turn on two-factor login in Bitwarden (Settings → Security → Two-step login → authenticator app).
-4. Print the recovery code and keep it on paper, somewhere safe and off the computer.
+**Part A: set up the two safe places**
+1. Install **Bitwarden** (free) on your computer and phone.
+2. Create the account with a long master password, a 4–5 word phrase used nowhere else.
+3. Turn on two-step login: Bitwarden → Settings → Security → Two-step login → authenticator app.
+4. Print the recovery code and keep it on paper, away from the computer.
+5. Install the helper's one dependency:
+   ```powershell
+   python -m pip install --user keyring
+   ```
 
-This is the only place new keys ever go: never a file, email, chat or spreadsheet. Make one entry per key, holding:
-- the key
-- the date you created it
-- its permissions
-- where it's used, e.g. "Make → fmr_config → sendgrid_key"
-
-> **Check A:** lock Bitwarden, then unlock it. It asks for the master password and then a two-factor code. The printed recovery code is stored away from the computer.
+> **Check A:**
+> - Locking Bitwarden and unlocking it asks for the master password and a two-factor code.
+> - The recovery code is stored on paper.
+> - `python scripts/leadlock_secrets.py list` prints a table of key names, all showing `no` under "saved". Not an error.
 
 **Part B: new Anthropic key**
 1. console.anthropic.com → **API Keys** → **Create Key**, named `LeadLock Make`.
-2. Copy it straight into a new Bitwarden entry "Anthropic - LeadLock Make".
-3. Then delete **every other** key in the list, including the one from `Leadlock-Real API.txt`.
+2. Copy it into a new Bitwarden entry, "Anthropic - LeadLock Make".
+3. Run `python scripts/leadlock_secrets.py set anthropic` and paste it twice. Nothing shows while you paste.
+4. Delete **every other** key in the Anthropic list, including the one from `Leadlock-Real API.txt`.
 
-> **Check B:** the Anthropic key list shows only `LeadLock Make`.
+> **Check B:** Anthropic's list shows only `LeadLock Make`, and `set` printed `PASS: saved`.
 
 **Part C: new SendGrid key**
 1. app.sendgrid.com → Settings → **API Keys** → **Create API Key**, named `LeadLock Make`.
 2. Choose **Restricted Access**, and set only **Mail Send → Full Access**.
 3. Copy the key into Bitwarden; SendGrid shows it only once.
-4. Delete the old key.
+4. Run `python scripts/leadlock_secrets.py set sendgrid`.
+5. Delete the old key.
 
-> **Check C:** the SendGrid key list shows only `LeadLock Make`.
+> **Check C:** SendGrid's list shows only `LeadLock Make`, and `set` printed `PASS: saved`.
 
 **Part D: new Airtable token**
 1. Create a base named `LeadLock` if you don't have one; empty is fine.
@@ -66,37 +133,41 @@ This is the only place new keys ever go: never a file, email, chat or spreadshee
    - **Scopes:** `data.records:read`, `data.records:write`, `schema.bases:read`
    - **Access:** only the `LeadLock` base
 3. Copy the token into Bitwarden.
-4. Delete the old token.
+4. Run `python scripts/leadlock_secrets.py set airtable`.
+5. Delete the old token.
 
-> **Check D:** the token list shows only `LeadLock Make`.
+> **Check D:** Airtable's list shows only `LeadLock Make`, and `set` printed `PASS: saved`.
 
 **Part E: prove the swap worked (before deleting any files)**
-1. Run the new-key check. Copy each value from Bitwarden into this PowerShell window. The values last only until you close it; nothing is saved.
-   ```powershell
-   $env:ANTHROPIC_API_KEY="(paste)"; $env:SENDGRID_KEY="(paste)"; $env:AIRTABLE_TOKEN="(paste)"
-   python scripts/leadlock_verify.py new-keys
-   ```
-2. Run the old-key check. It reads the old keys from the `.txt` files and asks each service whether they still work. It prints no keys and changes nothing.
-   ```powershell
-   python scripts/leadlock_verify.py old-keys
-   ```
+Run these two checks. Both read the keys themselves; you paste nothing.
+```powershell
+python scripts/leadlock_verify.py new-keys
+```
+```powershell
+python scripts/leadlock_verify.py old-keys
+```
+- `new-keys` reads the new keys from Credential Manager and checks that each works with only the permissions it should have.
+- `old-keys` reads the old keys from the `.txt` files and checks that every service now rejects them. It prints no keys and changes nothing.
 
 > **Check E:**
-> - `new-keys` prints `PASS: all three new keys work with the right permissions`. This proves you saved the right keys with the right limits.
-> - `old-keys` prints `PASS: every old key is rejected`. This proves the old keys are really dead.
-> - If either prints FAIL, fix that part before going on.
+> - `new-keys` prints `PASS: all three new keys work with the right permissions`.
+> - `old-keys` prints `PASS: every old key is rejected`.
+> - If either prints FAIL, fix that part first.
 
-**Part F: delete the files**
+**Part F: delete the files and record the dates**
 1. Delete `ClaudeAPIKey.txt`, `Leadlock-Real API.txt`, `AIrtable-Token.txt` and `Sengrid API Key.txt`. Keep `All with AI.txt`; it holds no keys.
 2. Empty the Windows Recycle Bin.
 3. At onedrive.live.com → **Recycle bin**, delete the four files there too. OneDrive keeps deleted files for 30 days.
+4. In the tracker's **Key rotation** sheet, enter today's date as **Created** and **Last rotated** for Anthropic, SendGrid and Airtable.
 
 > **Check F:**
 > - `python scripts/leadlock_verify.py keys-gone` prints `PASS: no plain-text key files found`.
-> - The four files appear in neither recycle bin.
+> - The files appear in neither recycle bin.
+> - `python scripts/leadlock_secrets.py status --step 0.1` prints `PASS`.
+> - The Key rotation sheet shows OK for those three rows.
 
 **Done when:** checks A–F have all passed.
-**Verify:** paste the three PASS lines (from E and F) into the step's Evidence cell on the Setup progress sheet, then set Status to Verified.
+**Verify:** paste the PASS lines from E and F into the step's Evidence cell on the Setup progress sheet, then set Status to Verified.
 
 ### 0.2 Turn on two-factor login everywhere
 **Do:** turn on two-factor login (an authenticator app, not SMS, where offered) on all 8 accounts: Make, Twilio, Anthropic, SendGrid, Airtable, Cloudflare, Meta Business and GitHub.
@@ -160,11 +231,13 @@ The form still sends to your old Make scenario until step 6.1. Old leads keep wo
 ## Phase 1: Lock down the accounts
 
 ### 1.1 Create a Twilio API key
-**Do:** Twilio Console → Account → API keys & tokens → **Create API key** (Standard), named `LeadLock Make`. Save the **SID** (`SK…`) and **secret** in your password manager; the secret is shown only once. Also copy your **Account SID** (`AC…`).
+**Do:** Twilio Console → Account → API keys & tokens → **Create API key** (Standard), named `LeadLock Make`. Save the **SID** (`SK…`) and **secret** in Bitwarden; the secret is shown only once. Also save both, and the Account SID, to Credential Manager with the commands below. Also copy your **Account SID** (`AC…`).
 **Done when:** the key is listed in Twilio.
 **Verify:**
 ```powershell
-$env:TWILIO_ACCOUNT_SID="AC..."; $env:TWILIO_API_KEY="SK..."; $env:TWILIO_API_SECRET="(paste)"
+python scripts/leadlock_secrets.py set twilio_account_sid
+python scripts/leadlock_secrets.py set twilio_api_key
+python scripts/leadlock_secrets.py set twilio_api_secret
 python scripts/leadlock_verify.py twilio
 ```
 This prints `PASS` with your phone numbers listed. It reads data only; nothing is sent.
@@ -187,7 +260,6 @@ This prints `PASS` with your phone numbers listed. It reads data only; nothing i
 **Done when:** the limit shows, and the new key works.
 **Verify:**
 ```powershell
-$env:ANTHROPIC_API_KEY="(paste new key)"
 python scripts/leadlock_verify.py anthropic
 ```
 It must print `PASS`. It sends one tiny request, under $0.01.
@@ -201,7 +273,7 @@ It must print `PASS`. It sends one tiny request, under $0.01.
 **Done when:** SendGrid shows the domain as Verified.
 **Verify:**
 ```powershell
-$env:SENDGRID_KEY="(paste)"; $env:FMR_TEST_EMAIL="you@gmail.com"
+$env:FMR_TEST_EMAIL="you@gmail.com"
 python scripts/leadlock_verify.py sendgrid --from hello@firstminutereply.com
 ```
 The test email must land in your **inbox**, not spam. Use any address at the verified domain as `--from`.
@@ -224,7 +296,7 @@ The test email must land in your **inbox**, not spam. Use any address at the ver
 **Done when:** the schema check passes.
 **Verify:**
 ```powershell
-$env:AIRTABLE_TOKEN="(paste)"; $env:AIRTABLE_BASE_ID="app..."
+$env:AIRTABLE_BASE_ID="app..."
 python scripts/leadlock_verify.py airtable
 ```
 It must print `PASS` for every table. Anything missing or misspelled is listed by name.
@@ -263,7 +335,7 @@ It must print `PASS` for every table. Anything missing or misspelled is listed b
 | `sendgrid_key` | from 0.1 |
 | `airtable_token` / `airtable_base_id` | from 0.1 / 2.1 |
 | `turnstile_secret` | Cloudflare's **test** secret `1x0000000000000000000000000000000AA` for now; switched to the real one at 6.1 |
-| `internal_key` | run `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
+| `internal_key` | run `python -c "import secrets;print(secrets.token_urlsafe(32))"`. Save it in Bitwarden too, and later in Credential Manager (step 3.1) |
 | `twilio_inbound_token` | run the same command again for a second value |
 | `owner_phone` / `owner_email` | where system alerts go (you) |
 | `alert_from_number` / `alert_from_email` | `+17193012546` and an address at the verified domain |
@@ -302,10 +374,11 @@ If a module shows empty settings after import, compare it with the same module i
 **Done when:** a test alert texts you, emails you and logs an Errors row.
 **Verify:**
 ```powershell
-$env:FMR_S6_URL="<S6 url>"; $env:FMR_INTERNAL_KEY="(internal_key)"
+python scripts/leadlock_secrets.py set internal_key
+$env:FMR_S6_URL="<S6 url>"
 python scripts/leadlock_verify.py s6
 ```
-It also needs `$env:AIRTABLE_TOKEN` and `$env:AIRTABLE_BASE_ID` from 2.1. If you opened a new PowerShell window, set them again. It must print `PASS: Errors row found`, and the text and email must arrive.
+It also needs `$env:AIRTABLE_BASE_ID` from 2.1; set it again if you opened a new PowerShell window. Keys come from Credential Manager. It must print `PASS: Errors row found`, and the text and email must arrive.
 
 ### 3.2 S3 Process Lead
 **Do:**

@@ -41,8 +41,21 @@ CONSENT = ("I agree to receive text messages about my request. Msg & data rates 
            "Reply STOP to opt out.")
 
 
+SECRET_NAMES = {"AIRTABLE_TOKEN": "airtable", "FMR_INTERNAL_KEY": "internal_key"}
+
+
 def env(name: str, required: bool = True, default: str = "") -> str:
-    value = os.environ.get(name, default)
+    """Env var first; for secrets, fall back to Windows Credential Manager (leadlock_secrets.py)."""
+    value = os.environ.get(name)
+    if not value and name in SECRET_NAMES:
+        try:
+            import keyring
+            value = keyring.get_password("LeadLock", SECRET_NAMES[name])
+        except Exception:
+            value = None
+    value = value or default
+    if required and not os.environ.get(name) and name in SECRET_NAMES and value == default:
+        sys.exit(f"Missing {name}. Save it with: python scripts/leadlock_secrets.py set {SECRET_NAMES[name]}")
     if required and not value:
         sys.exit(f"Missing environment variable {name}. See the docstring at the top of this file.")
     return value
