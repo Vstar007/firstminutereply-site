@@ -3,6 +3,8 @@
 Each check prints PASS or FAIL and exits non-zero on FAIL. Standard library only.
 Keys come from environment variables set in the current PowerShell window; nothing is saved.
 
+  new-keys                  0.1  new Anthropic/SendGrid/Airtable keys work, with only the needed permissions
+  old-keys                  0.1  every old key in the .txt files is rejected (run BEFORE deleting them)
   keys-gone                 0.1  no plain-text key files left in the AI-Business folder
   twilio                    1.1  Twilio API key works (read-only: lists your numbers)
   anthropic                 1.4  Anthropic key works (one tiny request, < $0.01)
@@ -92,8 +94,7 @@ def tagged(email, tag):
 
 # --------------------------------------------------------------------------- checks
 def keys_gone(a):
-    folder = Path(a.folder) if a.folder else next(
-        (p for p in Path(__file__).resolve().parents if p.name.lower() == "ai-business"), Path.cwd())
+    folder = key_folder(a)
     if not folder.is_dir():
         sys.exit(f"FAIL: folder not found: {folder}. Pass --folder <path to AI-Business>.")
     found = [n for n in KEY_FILES if (folder / n).exists()]
@@ -104,6 +105,87 @@ def keys_gone(a):
         print("  still there:", n)
     done(not found and not suspicious, "no plain-text key files found" if not (found or suspicious)
          else "delete the files listed above (after their keys are revoked), then empty the Recycle Bin")
+
+
+# Read-only "who am I" calls: they cost nothing and change nothing.
+def anthropic_whoami(key):
+    return call("https://api.anthropic.com/v1/models?limit=1",
+                headers={"x-api-key": key, "anthropic-version": "2026-10-21"})
+
+
+def sendgrid_whoami(key):
+    return call("https://api.sendgrid.com/v3/scopes", headers={"Authorization": f"Bearer {key}"})
+
+
+def airtable_whoami(key):
+    return call("https://api.airtable.com/v0/meta/whoami", headers={"Authorization": f"Bearer {key}"})
+
+
+OLD_KEY_SERVICES = {  # file -> services to try (the key text is never printed)
+    "ClaudeAPIKey.txt": ["Anthropic"],
+    "Leadlock-Real API.txt": ["Anthropic", "SendGrid", "Airtable"],
+    "AIrtable-Token.txt": ["Airtable"],
+    "Sengrid API Key.txt": ["SendGrid"],
+}
+WHOAMI = {"Anthropic": anthropic_whoami, "SendGrid": sendgrid_whoami, "Airtable": airtable_whoami}
+
+
+def key_folder(a):
+    return Path(a.folder) if getattr(a, "folder", None) else next(
+        (p for p in Path(__file__).resolve().parents if p.name.lower() == "ai-business"), Path.cwd())
+
+
+def old_keys(a):
+    """Before deleting the .txt files: prove every old key is now rejected by its service."""
+    folder = key_folder(a)
+    ok, checked = True, 0
+    for name, services in OLD_KEY_SERVICES.items():
+        path = folder / name
+        if not path.exists():
+            print(f"  skip {name}: file already deleted (can't test it any more)")
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        tokens = [t for t in re.findall(r"[A-Za-z0-9_\-\.]{20,}", text)]
+        if not tokens:
+            print(f"  ? {name}: no key-looking text found")
+            continue
+        for service in services:
+            for t in tokens:
+                status, _ = WHOAMI[service](t)
+                checked += 1
+                alive = status == 200
+                if alive:
+                    ok = False
+                print(f"  {'FAIL' if alive else 'PASS'} {name} on {service}: "
+                      f"{'STILL WORKS - revoke it' if alive else f'rejected (HTTP {status})'}")
+    done(ok and checked > 0, "every old key is rejected. You can delete the .txt files now" if ok and checked
+         else ("no old key files left to test" if not checked else "revoke the keys marked FAIL, then run this again"))
+
+
+def new_keys(a):
+    """New keys work and have only the permissions LeadLock needs."""
+    ant, sg, at = need("ANTHROPIC_API_KEY", "SENDGRID_KEY", "AIRTABLE_TOKEN")
+    ok = True
+    st, _ = anthropic_whoami(ant)
+    print(f"  {'PASS' if st == 200 else 'FAIL'} Anthropic key works (HTTP {st})")
+    ok &= st == 200
+    st, data = sendgrid_whoami(sg)
+    scopes = data.get("scopes", []) if isinstance(data, dict) else []
+    extra = [s for s in scopes if s not in ("mail.send",)]
+    good = st == 200 and "mail.send" in scopes and len(extra) <= 2
+    print(f"  {'PASS' if good else 'FAIL'} SendGrid key works and is restricted: mail.send "
+          f"{'yes' if 'mail.send' in scopes else 'NO'}; {len(scopes)} scope(s) total"
+          + ("" if good else " (should be Restricted Access with only Mail Send)"))
+    ok &= good
+    st, data = airtable_whoami(at)
+    scopes = set(data.get("scopes", [])) if isinstance(data, dict) else set()
+    want = {"data.records:read", "data.records:write", "schema.bases:read"}
+    extra, missing = sorted(scopes - want), sorted(want - scopes)
+    good = st == 200 and not missing and not extra
+    print(f"  {'PASS' if good else 'FAIL'} Airtable token works with exactly the 3 scopes"
+          + (f"; missing: {', '.join(missing)}" if missing else "") + (f"; extra: {', '.join(extra)}" if extra else ""))
+    ok &= good
+    done(ok, "all three new keys work with the right permissions" if ok else "fix the items marked FAIL")
 
 
 def twilio(a):
@@ -293,6 +375,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("keys-gone"); p.add_argument("--folder"); p.set_defaults(fn=keys_gone)
+    p = sub.add_parser("old-keys"); p.add_argument("--folder"); p.set_defaults(fn=old_keys)
+    sub.add_parser("new-keys").set_defaults(fn=new_keys)
     sub.add_parser("twilio").set_defaults(fn=twilio)
     sub.add_parser("anthropic").set_defaults(fn=anthropic)
     p = sub.add_parser("sendgrid"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=sendgrid)

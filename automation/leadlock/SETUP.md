@@ -13,7 +13,7 @@
 
 **Time.** Roughly 1–2 hours per phase. There is also one wait you can't speed up: Twilio's approval of the texting campaign (A2P 10DLC), which takes days to weeks. Phase 0 starts that clock, and Phases 1–2 fill the wait.
 
-Commands assume a PowerShell window in your FirstminuteReply folder. Two helper scripts live in `scripts/`:
+Commands assume a PowerShell window in the folder that holds this repo's `scripts/` folder. Until this branch is merged into `main`, that is `FirstminuteReply\.claude\worktrees\hvac-plumbing-lead-automation-7f8782`; after the merge, it's `FirstminuteReply` itself. Two helper scripts live in `scripts/`:
 - `leadlock_verify.py` runs the checks in this guide.
 - `leadlock_test.py` runs the end-to-end lead tests.
 
@@ -24,22 +24,79 @@ Commands assume a PowerShell window in your FirstminuteReply folder. Two helper 
 Nothing gets built in this phase. It removes the exposed keys, protects the accounts, and gets the texting campaign approval moving.
 
 ### 0.1 Replace the exposed API keys
-**Do:**
-1. Your `AI-Business` folder has keys saved as plain text: `ClaudeAPIKey.txt`, `Sengrid API Key.txt`, `AIrtable-Token.txt` and `Leadlock-Real API.txt`. In each service, create a new key:
-   - Anthropic Console → API keys
-   - SendGrid → Settings → API keys, with **Restricted access → Mail Send** only
-   - Airtable → Builder hub → Personal access tokens, with scopes `data.records:read`, `data.records:write` and `schema.bases:read`, and access to the LeadLock base only (create the base first if needed; an empty base is fine)
-   - whichever service "Leadlock-Real API" belongs to
-2. Save each new key in your password manager.
-3. Revoke or delete each **old** key in the same service.
-4. Delete the four `.txt` files, then empty the Recycle Bin.
+Four keys sit in plain-text files in `AI-Business`. A check on 2026-11-25 found:
+- `ClaudeAPIKey.txt` is already dead.
+- `Leadlock-Real API.txt` is a **live Anthropic key**.
+- `AIrtable-Token.txt` and `Sengrid API Key.txt` are **live**.
 
-**Done when:** every old key shows as revoked or deleted, and the four files are gone.
-**Verify:**
-```powershell
-python scripts/leadlock_verify.py keys-gone
-```
-It must print `PASS: no plain-text key files found`. Revocation can't be checked by a script: in each service, confirm that only the new key is listed.
+Do the parts below in order. Each part has its own check, and you don't start the next part until it passes.
+
+**Part A: set up a password manager**
+1. Install **Bitwarden** (free) on your computer and phone, or use 1Password if you prefer.
+2. Create the account with a long master password, a 4–5 word phrase you don't use anywhere else.
+3. Turn on two-factor login in Bitwarden (Settings → Security → Two-step login → authenticator app).
+4. Print the recovery code and keep it on paper, somewhere safe and off the computer.
+
+This is the only place new keys ever go: never a file, email, chat or spreadsheet. Make one entry per key, holding:
+- the key
+- the date you created it
+- its permissions
+- where it's used, e.g. "Make → fmr_config → sendgrid_key"
+
+> **Check A:** lock Bitwarden, then unlock it. It asks for the master password and then a two-factor code. The printed recovery code is stored away from the computer.
+
+**Part B: new Anthropic key**
+1. console.anthropic.com → **API Keys** → **Create Key**, named `LeadLock Make`.
+2. Copy it straight into a new Bitwarden entry "Anthropic - LeadLock Make".
+3. Then delete **every other** key in the list, including the one from `Leadlock-Real API.txt`.
+
+> **Check B:** the Anthropic key list shows only `LeadLock Make`.
+
+**Part C: new SendGrid key**
+1. app.sendgrid.com → Settings → **API Keys** → **Create API Key**, named `LeadLock Make`.
+2. Choose **Restricted Access**, and set only **Mail Send → Full Access**.
+3. Copy the key into Bitwarden; SendGrid shows it only once.
+4. Delete the old key.
+
+> **Check C:** the SendGrid key list shows only `LeadLock Make`.
+
+**Part D: new Airtable token**
+1. Create a base named `LeadLock` if you don't have one; empty is fine.
+2. Airtable → avatar → **Builder hub** → **Personal access tokens** → **Create token**, named `LeadLock Make`:
+   - **Scopes:** `data.records:read`, `data.records:write`, `schema.bases:read`
+   - **Access:** only the `LeadLock` base
+3. Copy the token into Bitwarden.
+4. Delete the old token.
+
+> **Check D:** the token list shows only `LeadLock Make`.
+
+**Part E: prove the swap worked (before deleting any files)**
+1. Run the new-key check. Copy each value from Bitwarden into this PowerShell window. The values last only until you close it; nothing is saved.
+   ```powershell
+   $env:ANTHROPIC_API_KEY="(paste)"; $env:SENDGRID_KEY="(paste)"; $env:AIRTABLE_TOKEN="(paste)"
+   python scripts/leadlock_verify.py new-keys
+   ```
+2. Run the old-key check. It reads the old keys from the `.txt` files and asks each service whether they still work. It prints no keys and changes nothing.
+   ```powershell
+   python scripts/leadlock_verify.py old-keys
+   ```
+
+> **Check E:**
+> - `new-keys` prints `PASS: all three new keys work with the right permissions`. This proves you saved the right keys with the right limits.
+> - `old-keys` prints `PASS: every old key is rejected`. This proves the old keys are really dead.
+> - If either prints FAIL, fix that part before going on.
+
+**Part F: delete the files**
+1. Delete `ClaudeAPIKey.txt`, `Leadlock-Real API.txt`, `AIrtable-Token.txt` and `Sengrid API Key.txt`. Keep `All with AI.txt`; it holds no keys.
+2. Empty the Windows Recycle Bin.
+3. At onedrive.live.com → **Recycle bin**, delete the four files there too. OneDrive keeps deleted files for 30 days.
+
+> **Check F:**
+> - `python scripts/leadlock_verify.py keys-gone` prints `PASS: no plain-text key files found`.
+> - The four files appear in neither recycle bin.
+
+**Done when:** checks A–F have all passed.
+**Verify:** paste the three PASS lines (from E and F) into the step's Evidence cell on the Setup progress sheet, then set Status to Verified.
 
 ### 0.2 Turn on two-factor login everywhere
 **Do:** turn on two-factor login (an authenticator app, not SMS, where offered) on all 8 accounts: Make, Twilio, Anthropic, SendGrid, Airtable, Cloudflare, Meta Business and GitHub.
