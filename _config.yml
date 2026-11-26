@@ -1,0 +1,8 @@
+# GitHub Pages (Jekyll) settings for www.firstminutereply.com
+# Keep the LeadLock build files in the repo but off the public website.
+exclude:
+  - automation/
+  - scripts/
+  - README.md
+  - CLAUDE.md
+  - .gitignore
