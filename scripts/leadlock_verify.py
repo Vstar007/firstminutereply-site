@@ -218,14 +218,35 @@ def new_keys(a):
           f"{'yes' if 'mail.send' in scopes else 'NO'}; {len(scopes)} scope(s) total"
           + ("" if good else " (should be Restricted Access with only Mail Send)"))
     ok &= good
-    st, data = airtable_whoami(at)
-    scopes = set(data.get("scopes", [])) if isinstance(data, dict) else set()
-    want = {"data.records:read", "data.records:write", "schema.bases:read"}
-    extra, missing = sorted(scopes - want), sorted(want - scopes)
-    good = st == 200 and not missing and not extra
-    print(f"  {'PASS' if good else 'FAIL'} Airtable token works with exactly the 3 scopes"
-          + (f"; missing: {', '.join(missing)}" if missing else "") + (f"; extra: {', '.join(extra)}" if extra else ""))
-    ok &= good
+    # Airtable's whoami doesn't list a personal access token's scopes, so test each one directly.
+    hdr = {"Authorization": f"Bearer {at}"}
+    st, data = call("https://api.airtable.com/v0/meta/bases", headers=hdr)
+    bases = data.get("bases", []) if isinstance(data, dict) else []
+    one_base = st == 200 and len(bases) == 1
+    print(f"  {'PASS' if one_base else 'FAIL'} Airtable token reaches exactly 1 base"
+          + (f": {bases[0]['name']}" if one_base else f" (HTTP {st}, {len(bases)} bases; limit Access to the LeadLock base)"))
+    ok &= one_base
+    if one_base:
+        base = bases[0]["id"]
+        st, data = call(f"https://api.airtable.com/v0/meta/bases/{base}/tables", headers=hdr)
+        tables = data.get("tables", []) if isinstance(data, dict) else []
+        print(f"  {'PASS' if st == 200 else 'FAIL'} schema.bases:read (HTTP {st})")
+        ok &= st == 200
+        if tables:
+            t = tables[0]["id"]
+            st, _ = call(f"https://api.airtable.com/v0/{base}/{t}?maxRecords=1", headers=hdr)
+            print(f"  {'PASS' if st == 200 else 'FAIL'} data.records:read (HTTP {st})")
+            ok &= st == 200
+            # Write probe: a record with a field that can't exist. Allowed -> 422 (rejected, nothing
+            # saved); not allowed -> 403. Nothing is ever created.
+            st, _ = call(f"https://api.airtable.com/v0/{base}/{t}", method="POST",
+                         headers=hdr, body={"records": [{"fields": {"__leadlock_permission_probe__": "x"}}]})
+            can_write = st == 422
+            print(f"  {'PASS' if can_write else 'FAIL'} data.records:write (HTTP {st}; probe is refused, nothing saved)")
+            ok &= can_write
+        else:
+            print("  note: the base has no tables yet, so record read/write is checked at step 2.1")
+        print("  note: Airtable can't report extra scopes; confirm on airtable.com/create/tokens the token shows exactly 3")
     done(ok, "all three new keys work with the right permissions" if ok else "fix the items marked FAIL")
 
 
