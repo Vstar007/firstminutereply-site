@@ -170,15 +170,21 @@ python scripts/leadlock_verify.py old-keys
 **Verify:** paste the PASS lines from E and F into the step's Evidence cell on the Setup progress sheet, then set Status to Verified.
 
 ### 0.2 Turn on two-factor login everywhere
-**Do:** turn on two-factor login (an authenticator app, not SMS, where offered) on all 8 accounts: Make, Twilio, Anthropic, SendGrid, Airtable, Cloudflare, Meta Business and GitHub.
-**Done when:** each account's security page shows two-factor login as on.
-**Verify:** sign out of each account and back in; it asks for a code. Tick each account in the step's Notes cell on the Setup progress sheet.
+**Do:** turn on two-factor login (an authenticator app, not SMS, where offered) on all 9 accounts:
+- **Namecheap** first: it controls the domain, so the website and the email
+- Make, Twilio, Anthropic (through your Google or email login), SendGrid, Airtable, Cloudflare, Meta and GitHub
+- also the email account these logins reset to
+
+Save every set of backup or recovery codes in that account's Bitwarden entry. If a site downloads them as a file, copy them into Bitwarden, then delete the file and empty the Recycle Bin.
+**Done when:** each account asks for a code at sign-in, and no recovery-code files are left on the PC.
+**Verify:** sign out of each account and back in; it asks for a code. List the accounts in the step's Evidence cell. Claude scans Downloads, Desktop, Documents, AI-Business and the Recycle Bin for recovery-code files, by name only.
 
 ### 0.3 Review existing subscriptions
 **Do:** in the tracker's **Subscriptions** sheet, give every row an Action (Keep / Cancel / Update) and a renewal or trial-end date. Do the actions that don't depend on later steps:
-- Namecheap email: keep or cancel
 - Make trial: record the date it converts to paid
-- fill in the domain renewal dates
+- domain renewal dates (turn on Auto-Renew for firstminutereply.com)
+- **registered agent:** look up InvolvingLife LLC on sos.state.co.us. The owner is the agent, so it's $0. Also note the periodic report month (July)
+- **business email:** the old `hello@involvinglife.com` mailbox was cancelled. The new mailbox is **`support@firstminutereply.com`** on Namecheap Private Email: buy it, create the mailbox (password in Bitwarden), set the domain's Mail Settings to Private Email, and test it both ways. Log the purchase in Expenses
 
 Mark those rows Done = Yes.
 **Done when:** the only rows still at Done = No are these three, each finished by a later step:
@@ -186,7 +192,7 @@ Mark those rows Done = Yes.
 - old Make scenario (step 6.2)
 - Cloudflare Turnstile (step 0.4)
 
-**Verify:** on the Subscriptions sheet, "Actions still open" shows 3.
+**Verify:** on the Subscriptions sheet, "Actions still open" shows 3. Claude checks the domain's public mail records (MX and SPF point to Private Email) and that the website records are untouched. You confirm the test email went both ways.
 
 ### 0.4 Create the Cloudflare Turnstile widget
 **Do:** in Cloudflare → Turnstile, choose **Add widget**:
@@ -201,7 +207,7 @@ Save the **site key** (public, starts `0x4…`) and the **secret key** (private)
 ### 0.5 Publish the consent checkbox on the live website
 **Why now:** carriers check the live form for an SMS consent checkbox before approving a texting campaign. A missing checkbox is the most likely reason the first campaign was rejected.
 
-**Do:** I put your real site key into `index.html` and add `_config.yml`, so the `automation/` and `scripts/` folders aren't published. You then merge and push:
+**Do:** Claude puts your real site key into `index.html`, replaces every `hello@involvinglife.com` (8 places: home page, Privacy, Terms) with `support@firstminutereply.com`, and adds `_config.yml` so the `automation/` and `scripts/` folders aren't published. You then merge and push, from the main `FirstminuteReply` folder:
 ```powershell
 git checkout main
 ```
@@ -213,14 +219,14 @@ git push origin main
 ```
 The form still sends to your old Make scenario until step 6.1. Old leads keep working, and the extra fields are ignored.
 
-**Done when:** www.firstminutereply.com shows the consent checkbox and the "I'm human" check on the contact form.
+**Done when:** www.firstminutereply.com shows the consent checkbox and the "I'm human" check on the contact form, and every contact email on the site, Privacy and Terms is `support@firstminutereply.com`.
 **Verify:** I load the live page and confirm both, and you submit the form once yourself to confirm it still shows the thank-you message.
 
 ### 0.6 Resubmit the A2P texting campaign
 **Do:** in Twilio Console → Messaging → Regulatory compliance → Campaigns, edit or resubmit the rejected campaign:
 - **Use case:** Customer Care.
 - **Sample messages:** messages 1–4 from [`templates/sample-messages.txt`](templates/sample-messages.txt).
-- **Opt-in:** "Website form with an unticked SMS consent checkbox". Give the URL `https://www.firstminutereply.com/#contact` and paste the consent wording.
+- **Opt-in:** "Website form with an unticked SMS consent checkbox". Give the URL `https://www.firstminutereply.com/#contact` and paste the consent wording. The business contact email is `support@firstminutereply.com`.
 - Make sure the opt-out (STOP) and help (HELP) keywords are listed.
 
 **Done when:** the campaign status is **In progress / Pending review**, not Rejected.
