@@ -280,7 +280,7 @@ It must print `PASS`. It sends one tiny request, under $0.01.
 **Verify:**
 ```powershell
 $env:FMR_TEST_EMAIL="you@gmail.com"
-python scripts/leadlock_verify.py sendgrid --from hello@firstminutereply.com
+python scripts/leadlock_verify.py sendgrid --from support@firstminutereply.com
 ```
 The test email must land in your **inbox**, not spam. Use any address at the verified domain as `--from`.
 
