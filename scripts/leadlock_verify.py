@@ -10,6 +10,7 @@ Manager (saved with scripts/leadlock_secrets.py). Keys are never printed.
   retired --service NAME    rotation  the old key you paste (hidden) is rejected by the service
   twilio                    1.1  Twilio API key works (read-only: lists your numbers)
   anthropic                 1.4  Anthropic key works (one tiny request, < $0.01)
+  a2p                       2.4  texting campaign approved and the number attached (read-only)
   resend --from ADDRESS     1.5  sends one test email to FMR_TEST_EMAIL through Resend
   airtable [--client ID]    2.1/2.2  tables + fields match airtable-schema.md; Clients rows are set up
   sample URL --shape s3|s6  3.x  post one sample so a new Make webhook learns its fields
@@ -280,6 +281,27 @@ def twilio(a):
     done(True, "Twilio API key works")
 
 
+def a2p(a):
+    """2.4: read-only. PASS once the A2P campaign is approved and the number is attached."""
+    key, secret = need("TWILIO_API_KEY", "TWILIO_API_SECRET")
+    hdr = {"Authorization": "Basic " + base64.b64encode(f"{key}:{secret}".encode()).decode()}
+    st, data = call("https://messaging.twilio.com/v1/Services", headers=hdr)
+    if st != 200:
+        done(False, f"Twilio returned {st}: {data}")
+    approved = False
+    for svc in data.get("services", []):
+        _, comp = call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/Compliance/Usa2p", headers=hdr)
+        _, nums = call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/PhoneNumbers", headers=hdr)
+        numbers = [n["phone_number"] for n in nums.get("phone_numbers", [])] if isinstance(nums, dict) else []
+        for c in comp.get("compliance", []) if isinstance(comp, dict) else []:
+            status = c.get("campaign_status")
+            print(f"  campaign {c.get('us_app_to_person_usecase')}: {status}; numbers {', '.join(numbers) or '(none)'}"
+                  + (f"; errors {c.get('errors')}" if c.get("errors") else ""))
+            approved |= status == "VERIFIED" and "+17193012546" in numbers
+    done(approved, "campaign approved and +17193012546 attached - step 2.4 can be recorded" if approved
+         else "not approved yet (still in review, or rejected: see status above)")
+
+
 def anthropic(a):
     (key,) = need("ANTHROPIC_API_KEY")
     status, data = call("https://api.anthropic.com/v1/messages", method="POST",
@@ -461,6 +483,7 @@ def main():
     p.add_argument("--service", choices=["anthropic", "airtable", "resend", "sendgrid"], required=True)
     p.set_defaults(fn=retired)
     sub.add_parser("twilio").set_defaults(fn=twilio)
+    sub.add_parser("a2p").set_defaults(fn=a2p)
     sub.add_parser("anthropic").set_defaults(fn=anthropic)
     p = sub.add_parser("resend"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=resend)
     p = sub.add_parser("airtable"); p.add_argument("--client"); p.set_defaults(fn=airtable)
