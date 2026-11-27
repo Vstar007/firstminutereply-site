@@ -306,7 +306,7 @@ python scripts/leadlock_verify.py resend --from support@firstminutereply.com
 2. Run `python scripts/leadlock_verify.py retired --service sendgrid` and paste that key from Bitwarden. It must say it's rejected. Then move the Bitwarden entry to an "Old" folder, or delete it.
 3. Run `python scripts/leadlock_secrets.py delete sendgrid`.
 4. At Namecheap, delete SendGrid's CNAME records: `em…`, `s1._domainkey` and `s2._domainkey`. **Keep `_dmarc`**, because Resend uses it too.
-5. Close the SendGrid account: Settings → Account Details → **Delete account**, or let the stopped trial lapse.
+5. **Don't delete the SendGrid account.** SendGrid now sits under your Twilio account, and its billing page shows the Twilio balance that pays for texts. Deleting it could affect the Twilio account. Left unused, it costs $0.
 
 > **Check E:** `retired` prints PASS, and `leadlock_secrets.py list` no longer shows `sendgrid`. Claude confirms the SendGrid DNS records are gone.
 
