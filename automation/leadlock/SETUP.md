@@ -327,14 +327,24 @@ python scripts/leadlock_verify.py resend --from support@firstminutereply.com
 ## Phase 2: Data
 
 ### 2.1 Airtable base and tables
-**Do:** create the base `LeadLock` with the `Clients`, `Leads` and `Errors` tables, exactly as in [airtable-schema.md](airtable-schema.md). Field names and types must match exactly.
-**Done when:** the schema check passes.
+**Do:** create the `Clients`, `Leads` and `Errors` tables in the LeadLock base, exactly as in [airtable-schema.md](airtable-schema.md). Field names and types must match exactly. A setup script does most of it:
+1. Airtable → Builder hub → Personal access tokens → **Create token**, named `LeadLock setup (temporary)`. Give it the scopes `schema.bases:read` and `schema.bases:write`, and access to the LeadLock base only. Don't save it anywhere.
+2. Preview, then build. The second command asks for the token, with hidden input:
+   ```powershell
+   python scripts/leadlock_airtable_setup.py --dry-run
+   python scripts/leadlock_airtable_setup.py
+   ```
+   An old `Leads` table that isn't LeadLock's is renamed to `Leads (old)`, with its records kept. Other tables aren't touched.
+3. Add the 3 fields the API can't create, exactly as the script prints them: `Leads.response_seconds` (Formula), and `Leads.created_at` and `Errors.created_at` (Created time).
+4. **Delete the temporary token.** The `LeadLock Make` token keeps its 3 scopes.
+
+**Done when:** the schema check passes, and the temporary token is gone.
 **Verify:**
 ```powershell
 $env:AIRTABLE_BASE_ID="app..."
 python scripts/leadlock_verify.py airtable
 ```
-It must print `PASS` for every table. Anything missing or misspelled is listed by name.
+It must print `PASS` for all three tables. Anything missing or misspelled is listed by name. The Clients-row lines after that are step 2.2; they fail until you add the rows.
 
 ### 2.2 Clients rows
 **Do:** add two rows to `Clients`.
