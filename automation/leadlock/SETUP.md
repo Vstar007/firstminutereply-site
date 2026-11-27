@@ -56,7 +56,7 @@ LeadLock runs in Make's cloud, so it can't read anything stored on your PC. That
 
 ### Security rules
 1. **Least privilege.** Each key gets only what LeadLock needs:
-   - SendGrid: Mail Send only
+   - Resend: Sending access only, for `firstminutereply.com` only
    - Airtable: 3 scopes, on the LeadLock base only
    - Twilio: an API key, never the main Auth Token
 2. **One named key per purpose** (`LeadLock Make`), so it can be revoked without breaking anything else.
@@ -119,6 +119,7 @@ Do the parts in order. Each has its own check, and you don't start the next part
 > **Check B:** Anthropic's list shows only `LeadLock Make`, and `set` printed `PASS: saved`.
 
 **Part C: new SendGrid key**
+*(Done 2026-11-25. SendGrid's free trial had ended, so on 2026-11-26 email moved to Resend at step 1.5, and the SendGrid key is deleted there. Keep this part as a record.)*
 1. app.sendgrid.com → Settings → **API Keys** → **Create API Key**, named `LeadLock Make`.
 2. Choose **Restricted Access**, and set only **Mail Send → Full Access**.
 3. Copy the key into Bitwarden; SendGrid shows it only once.
@@ -150,7 +151,7 @@ python scripts/leadlock_verify.py old-keys
 - `old-keys` reads the old keys from the `.txt` files and checks that every service now rejects them. It prints no keys and changes nothing.
 
 > **Check E:**
-> - `new-keys` prints `PASS: all three new keys work with the right permissions`.
+> - `new-keys` prints `PASS: the new keys work with the right permissions`. (Since 1.5 it checks Resend instead of SendGrid.)
 > - `old-keys` prints `PASS: every old key is rejected`.
 > - If either prints FAIL, fix that part first.
 
@@ -172,7 +173,7 @@ python scripts/leadlock_verify.py old-keys
 ### 0.2 Turn on two-factor login everywhere
 **Do:** turn on two-factor login (an authenticator app, not SMS, where offered) on all 9 accounts:
 - **Namecheap** first: it controls the domain, so the website and the email
-- Make, Twilio, Anthropic (through your Google or email login), SendGrid, Airtable, Cloudflare, Meta and GitHub
+- Make, Twilio, Anthropic (through your Google or email login), SendGrid (replaced by Resend at 1.5, which gets two-factor there), Airtable, Cloudflare, Meta and GitHub
 - also the email account these logins reset to
 
 Save every set of backup or recovery codes in that account's Bitwarden entry. If a site downloads them as a file, copy them into Bitwarden, then delete the file and empty the Recycle Bin.
@@ -270,19 +271,47 @@ python scripts/leadlock_verify.py anthropic
 ```
 It must print `PASS`. It sends one tiny request, under $0.01.
 
-### 1.5 SendGrid domain and sender
-**Do:**
-1. SendGrid → Settings → Sender Authentication → **Authenticate your domain** for `firstminutereply.com`.
-2. Add the DNS records it shows at Namecheap.
-3. Wait for SendGrid to mark them **Verified**.
+### 1.5 Email sending with Resend (domain, key, inbox test)
+LeadLock sends email through **Resend**. Its free plan allows 100 emails a day and 3,000 a month, with no time limit. The $20/month Pro plan removes the daily cap; move to it once your contractors need more. SendGrid was dropped on 2026-11-26 because its free trial had ended (error "Maximum credits exceeded").
 
-**Done when:** SendGrid shows the domain as Verified.
-**Verify:**
+**Part A: account**
+1. Sign up at resend.com, ideally with **Continue with Google** or **GitHub**, so the login that already has two-factor protects it. Otherwise, turn on two-factor under Settings → Account.
+
+> **Check A:** signing out and back in asks for your second factor.
+
+**Part B: domain**
+1. Resend → **Domains** → **Add domain**: `firstminutereply.com`, region **US East**.
+2. At Namecheap → Domain List → Manage → **Advanced DNS**, add each record Resend shows. These are usually an MX and a TXT record for the host `send`, and a TXT record for the host `resend._domainkey`. Enter only the part before `.firstminutereply.com` as Host.
+3. Don't touch the existing MX, SPF and `_dmarc` records, or the website records.
+4. Back in Resend, click **Verify DNS records**.
+
+> **Check B:** Resend shows the domain as **Verified**. Claude can also look up the records with a DNS check.
+
+**Part C: key**
+1. Resend → **API Keys** → **Create API key**, named `LeadLock Make`, with **Permission: Sending access** and **Domain: firstminutereply.com**.
+2. Copy it into Bitwarden, "Resend - LeadLock Make". It's shown only once.
+3. Run `python scripts/leadlock_secrets.py set resend`.
+
+> **Check C:** `python scripts/leadlock_verify.py new-keys` prints `PASS Resend key works and is Sending access only`.
+
+**Part D: inbox test**
 ```powershell
 $env:FMR_TEST_EMAIL="you@gmail.com"
-python scripts/leadlock_verify.py sendgrid --from support@firstminutereply.com
+python scripts/leadlock_verify.py resend --from support@firstminutereply.com
 ```
-The test email must land in your **inbox**, not spam. Use any address at the verified domain as `--from`.
+> **Check D:** it prints `PASS`, and the email lands in your Gmail **inbox**, not spam. Gmail → ⋮ → Show original should say SPF, DKIM and DMARC: PASS.
+
+**Part E: retire SendGrid**
+1. SendGrid → Settings → API Keys → delete `LeadLock Make`.
+2. Run `python scripts/leadlock_verify.py retired --service sendgrid` and paste that key from Bitwarden. It must say it's rejected. Then move the Bitwarden entry to an "Old" folder, or delete it.
+3. Run `python scripts/leadlock_secrets.py delete sendgrid`.
+4. At Namecheap, delete SendGrid's CNAME records: `em…`, `s1._domainkey` and `s2._domainkey`. **Keep `_dmarc`**, because Resend uses it too.
+5. Close the SendGrid account: Settings → Account Details → **Delete account**, or let the stopped trial lapse.
+
+> **Check E:** `retired` prints PASS, and `leadlock_secrets.py list` no longer shows `sendgrid`. Claude confirms the SendGrid DNS records are gone.
+
+**Done when:** checks A–E pass.
+**Verify:** paste the PASS lines into the Evidence cell. In the Key rotation sheet, the `resend` row gets today's date.
 
 ### 1.6 Make paid plan, team and notifications
 **Do:**
@@ -338,7 +367,7 @@ It must print `PASS` for every table. Anything missing or misspelled is listed b
 | `anthropic_key` | from 1.4 |
 | `twilio_sid` | Account SID `AC…` (1.1) |
 | `twilio_api_key` / `twilio_api_secret` | `SK…` and its secret (1.1). Never the main Auth Token |
-| `sendgrid_key` | from 0.1 |
+| `resend_key` | from 1.5 (Sending access key) |
 | `airtable_token` / `airtable_base_id` | from 0.1 / 2.1 |
 | `turnstile_secret` | Cloudflare's **test** secret `1x0000000000000000000000000000000AA` for now; switched to the real one at 6.1 |
 | `internal_key` | run `python -c "import secrets;print(secrets.token_urlsafe(32))"`. Save it in Bitwarden too, and later in Credential Manager (step 3.1) |
@@ -536,7 +565,7 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
 
 1. **Number and campaign.** Buy or port a local Twilio number for them and attach it to an approved A2P campaign under their business.
    *Verify:* Twilio shows the number on an approved campaign.
-2. **Clients row.** Add their row: Twilio number, `from_email` (domain authenticated in SendGrid as in 1.5), time zone, toggles, `form_hosts`, `daily_cap`, `alert_if_quiet_days`, `forward_phone`, `weekly_report` and `avg_job_value`.
+2. **Clients row.** Add their row: Twilio number, `from_email` (its domain added and verified in Resend as in 1.5 Part B; the free plan allows 3 domains in all, so plan on Pro from about the third contractor. Then recreate the Resend key with access to all sending domains, or simply use the contractor's name with your own `firstminutereply.com` address), time zone, toggles, `form_hosts`, `daily_cap`, `alert_if_quiet_days`, `forward_phone`, `weekly_report` and `avg_job_value`.
    *Verify:* `python scripts/leadlock_verify.py airtable --client <their client_id>` prints PASS.
 3. **Twilio webhooks.** Point their number's message webhook at S5 and its call webhook at S7 (as in 4.1 and 4.3).
    *Verify:* a missed-call test as in 4.3.

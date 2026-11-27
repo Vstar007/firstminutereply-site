@@ -14,7 +14,7 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `owner_phone` | Phone | `+15125550100` | Contractor SMS / urgent call (E.164) |
 | `owner_email` | Email | `dana@austinair.com` | Reply-to on lead emails |
 | `twilio_from` | Single line text | `+15125550199` | Sender number; also how S5 finds the client for an inbound text (E.164) |
-| `from_email` | Email | `service@austinair.com` | SendGrid sender (must be a verified sender/domain) |
+| `from_email` | Email | `service@austinair.com` | Resend sender (its domain must be verified in Resend) |
 | `booking_phone` | Single line text | `(512) 555-0100` | Shown to leads in messages |
 | `response_promise` | Single line text | `within 15 minutes` | What the first text promises. Keep it honest |
 | `timezone` | Single line text | `America/Chicago` | Quiet hours for follow-ups (IANA name) |

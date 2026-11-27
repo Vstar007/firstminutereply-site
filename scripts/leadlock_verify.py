@@ -4,13 +4,13 @@ Each check prints PASS or FAIL and exits non-zero on FAIL. Standard library only
 Keys come from this PowerShell window ($env:...) or, if not set there, from Windows Credential
 Manager (saved with scripts/leadlock_secrets.py). Keys are never printed.
 
-  new-keys                  0.1  new Anthropic/SendGrid/Airtable keys work, with only the needed permissions
+  new-keys                  0.1  Anthropic/Airtable keys (and Resend, once saved at 1.5) work, with only the needed permissions
   old-keys                  0.1  every old key in the .txt files is rejected (run BEFORE deleting them)
   keys-gone                 0.1  no plain-text key files left in the AI-Business folder
   retired --service NAME    rotation  the old key you paste (hidden) is rejected by the service
   twilio                    1.1  Twilio API key works (read-only: lists your numbers)
   anthropic                 1.4  Anthropic key works (one tiny request, < $0.01)
-  sendgrid --from ADDRESS   1.5  sends one test email to FMR_TEST_EMAIL
+  resend --from ADDRESS     1.5  sends one test email to FMR_TEST_EMAIL through Resend
   airtable [--client ID]    2.1/2.2  tables + fields match airtable-schema.md; Clients rows are set up
   sample URL --shape s3|s6  3.x  post one sample so a new Make webhook learns its fields
   s6                        3.1  S6 logs a test alert to Errors (and texts/emails you)
@@ -46,7 +46,7 @@ KEY_FILES = ["ClaudeAPIKey.txt", "Sengrid API Key.txt", "AIrtable-Token.txt", "L
 # Secrets are read from this PowerShell window first, then from Windows Credential Manager
 # (saved with scripts/leadlock_secrets.py). Non-secret settings (URLs, ids) come from env vars only.
 KEYRING_NAMES = {
-    "ANTHROPIC_API_KEY": "anthropic", "SENDGRID_KEY": "sendgrid", "AIRTABLE_TOKEN": "airtable",
+    "ANTHROPIC_API_KEY": "anthropic", "RESEND_KEY": "resend", "AIRTABLE_TOKEN": "airtable",
     "TWILIO_ACCOUNT_SID": "twilio_account_sid", "TWILIO_API_KEY": "twilio_api_key",
     "TWILIO_API_SECRET": "twilio_api_secret", "FMR_INTERNAL_KEY": "internal_key",
 }
@@ -150,13 +150,28 @@ def airtable_whoami(key):
     return call("https://api.airtable.com/v0/meta/whoami", headers={"Authorization": f"Bearer {key}"})
 
 
+RESEND_HDR = {"User-Agent": "leadlock-verify/1.0"}
+
+
+def resend_whoami(key):
+    """200 if the key works. A 'Sending access' key can't list domains: Resend answers 401
+    restricted_api_key, which still proves the key is valid, so it's reported as 200 + restricted."""
+    st, data = call("https://api.resend.com/domains", headers={"Authorization": f"Bearer {key}", **RESEND_HDR})
+    if st == 401 and isinstance(data, dict) and data.get("name") == "restricted_api_key":
+        return 200, {"restricted": True}
+    if st == 200:
+        return 200, {"restricted": False, "domains": data.get("data", []) if isinstance(data, dict) else []}
+    return st, data
+
+
 OLD_KEY_SERVICES = {  # file -> services to try (the key text is never printed)
     "ClaudeAPIKey.txt": ["Anthropic"],
     "Leadlock-Real API.txt": ["Anthropic", "SendGrid", "Airtable"],
     "AIrtable-Token.txt": ["Airtable"],
     "Sengrid API Key.txt": ["SendGrid"],
 }
-WHOAMI = {"Anthropic": anthropic_whoami, "SendGrid": sendgrid_whoami, "Airtable": airtable_whoami}
+WHOAMI = {"Anthropic": anthropic_whoami, "SendGrid": sendgrid_whoami, "Airtable": airtable_whoami,
+          "Resend": resend_whoami}
 
 
 def key_folder(a):
@@ -194,7 +209,8 @@ def old_keys(a):
 def retired(a):
     """During a rotation: prove the OLD key (typed hidden, never stored) is now rejected."""
     import getpass
-    service = {"anthropic": "Anthropic", "sendgrid": "SendGrid", "airtable": "Airtable"}[a.service]
+    service = {"anthropic": "Anthropic", "sendgrid": "SendGrid", "airtable": "Airtable",
+               "resend": "Resend"}[a.service]
     old = getpass.getpass(f"Paste the OLD {service} key (hidden; it is not saved anywhere): ").strip()
     if not old:
         sys.exit("FAIL: nothing entered")
@@ -205,19 +221,21 @@ def retired(a):
 
 def new_keys(a):
     """New keys work and have only the permissions LeadLock needs."""
-    ant, sg, at = need("ANTHROPIC_API_KEY", "SENDGRID_KEY", "AIRTABLE_TOKEN")
+    ant, at = need("ANTHROPIC_API_KEY", "AIRTABLE_TOKEN")
     ok = True
     st, _ = anthropic_whoami(ant)
     print(f"  {'PASS' if st == 200 else 'FAIL'} Anthropic key works (HTTP {st})")
     ok &= st == 200
-    st, data = sendgrid_whoami(sg)
-    scopes = data.get("scopes", []) if isinstance(data, dict) else []
-    extra = [s for s in scopes if s not in ("mail.send",)]
-    good = st == 200 and "mail.send" in scopes and len(extra) <= 2
-    print(f"  {'PASS' if good else 'FAIL'} SendGrid key works and is restricted: mail.send "
-          f"{'yes' if 'mail.send' in scopes else 'NO'}; {len(scopes)} scope(s) total"
-          + ("" if good else " (should be Restricted Access with only Mail Send)"))
-    ok &= good
+    # Email: Resend replaced SendGrid at step 1.5. Checked once the key is saved.
+    rs = os.environ.get("RESEND_KEY") or _from_keyring("RESEND_KEY")
+    if rs:
+        st, data = resend_whoami(rs)
+        good = st == 200 and data.get("restricted") is True
+        print(f"  {'PASS' if good else 'FAIL'} Resend key works and is Sending access only (HTTP {st})"
+              + ("" if good else " (create it with Permission = Sending access, Domain = firstminutereply.com)"))
+        ok &= good
+    else:
+        print("  note: no Resend key saved yet (step 1.5), so email isn't checked")
     # Airtable's whoami doesn't list a personal access token's scopes, so test each one directly.
     hdr = {"Authorization": f"Bearer {at}"}
     st, data = call("https://api.airtable.com/v0/meta/bases", headers=hdr)
@@ -247,7 +265,7 @@ def new_keys(a):
         else:
             print("  note: the base has no tables yet, so record read/write is checked at step 2.1")
         print("  note: Airtable can't report extra scopes; confirm on airtable.com/create/tokens the token shows exactly 3")
-    done(ok, "all three new keys work with the right permissions" if ok else "fix the items marked FAIL")
+    done(ok, "the new keys work with the right permissions" if ok else "fix the items marked FAIL")
 
 
 def twilio(a):
@@ -271,17 +289,17 @@ def anthropic(a):
     done(status == 200, "Anthropic key works" if status == 200 else f"Anthropic returned {status}: {data}")
 
 
-def sendgrid(a):
-    key, to = need("SENDGRID_KEY", "FMR_TEST_EMAIL")
-    status, data = call("https://api.sendgrid.com/v3/mail/send", method="POST",
-                        headers={"Authorization": f"Bearer {key}"},
-                        body={"personalizations": [{"to": [{"email": to}]}],
-                              "from": {"email": a.sender, "name": "LeadLock setup check"},
-                              "subject": "LeadLock setup check: SendGrid works",
-                              "content": [{"type": "text/plain",
-                                           "value": "If this is in your inbox (not spam), step 1.5 is done."}]})
-    done(status == 202, f"SendGrid accepted the email. Check {to}: it must be in the inbox, not spam"
-         if status == 202 else f"SendGrid returned {status}: {data}")
+def resend(a):
+    key, to = need("RESEND_KEY", "FMR_TEST_EMAIL")
+    status, data = call("https://api.resend.com/emails", method="POST",
+                        headers={"Authorization": f"Bearer {key}", **RESEND_HDR},
+                        body={"from": f"LeadLock setup check <{a.sender}>", "to": [to],
+                              "reply_to": a.sender,
+                              "subject": "LeadLock setup check: Resend works",
+                              "text": "If this is in your inbox (not spam), step 1.5 is done."})
+    ok = status == 200 and isinstance(data, dict) and data.get("id")
+    done(bool(ok), f"Resend accepted the email. Check {to}: it must be in the inbox, not spam"
+         if ok else f"Resend returned {status}: {data}")
 
 
 def expected_schema():
@@ -440,11 +458,11 @@ def main():
     p = sub.add_parser("old-keys"); p.add_argument("--folder"); p.set_defaults(fn=old_keys)
     sub.add_parser("new-keys").set_defaults(fn=new_keys)
     p = sub.add_parser("retired", help="rotation: prove an old key is rejected")
-    p.add_argument("--service", choices=["anthropic", "sendgrid", "airtable"], required=True)
+    p.add_argument("--service", choices=["anthropic", "airtable", "resend", "sendgrid"], required=True)
     p.set_defaults(fn=retired)
     sub.add_parser("twilio").set_defaults(fn=twilio)
     sub.add_parser("anthropic").set_defaults(fn=anthropic)
-    p = sub.add_parser("sendgrid"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=sendgrid)
+    p = sub.add_parser("resend"); p.add_argument("--from", dest="sender", required=True); p.set_defaults(fn=resend)
     p = sub.add_parser("airtable"); p.add_argument("--client"); p.set_defaults(fn=airtable)
     p = sub.add_parser("sample"); p.add_argument("url"); p.add_argument("--shape", choices=["s3", "s6"], required=True)
     p.set_defaults(fn=sample)

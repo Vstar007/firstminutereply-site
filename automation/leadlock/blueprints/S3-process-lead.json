@@ -530,13 +530,13 @@
                               "version": 3,
                               "parameters": {},
                               "mapper": {
-                                "url": "https://api.sendgrid.com/v3/mail/send",
+                                "url": "https://api.resend.com/emails",
                                 "serializeUrl": false,
                                 "method": "post",
                                 "headers": [
                                   {
                                     "name": "Authorization",
-                                    "value": "Bearer {{2.sendgrid_key}}"
+                                    "value": "Bearer {{2.resend_key}}"
                                   }
                                 ],
                                 "qs": [],
@@ -554,7 +554,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{1.email}}\",\"name\":\"{{1.name}}\"}]}],\"from\":{\"email\":\"{{4.from_email}}\",\"name\":\"{{4.business}}\"},\"reply_to\":{\"email\":\"{{4.owner_email}}\"},\"subject\":\"{{9.email_subject}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"{{9.email_body}}\"},{\"type\":\"text/html\",\"value\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{9.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}]}"
+                                "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{9.email_subject}}\",\"text\":\"{{9.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{9.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
                               },
                               "metadata": {
                                 "designer": {
@@ -1248,13 +1248,13 @@
                               "version": 3,
                               "parameters": {},
                               "mapper": {
-                                "url": "https://api.sendgrid.com/v3/mail/send",
+                                "url": "https://api.resend.com/emails",
                                 "serializeUrl": false,
                                 "method": "post",
                                 "headers": [
                                   {
                                     "name": "Authorization",
-                                    "value": "Bearer {{2.sendgrid_key}}"
+                                    "value": "Bearer {{2.resend_key}}"
                                   }
                                 ],
                                 "qs": [],
@@ -1272,7 +1272,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{1.email}}\",\"name\":\"{{1.name}}\"}]}],\"from\":{\"email\":\"{{4.from_email}}\",\"name\":\"{{4.business}}\"},\"reply_to\":{\"email\":\"{{4.owner_email}}\"},\"subject\":\"{{26.email_subject}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"{{26.email_body}}\"},{\"type\":\"text/html\",\"value\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{26.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}]}"
+                                "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{26.email_subject}}\",\"text\":\"{{26.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{26.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
                               },
                               "metadata": {
                                 "designer": {
@@ -1942,13 +1942,13 @@
                       "version": 3,
                       "parameters": {},
                       "mapper": {
-                        "url": "https://api.sendgrid.com/v3/mail/send",
+                        "url": "https://api.resend.com/emails",
                         "serializeUrl": false,
                         "method": "post",
                         "headers": [
                           {
                             "name": "Authorization",
-                            "value": "Bearer {{2.sendgrid_key}}"
+                            "value": "Bearer {{2.resend_key}}"
                           }
                         ],
                         "qs": [],
@@ -1966,7 +1966,7 @@
                         "followAllRedirects": false,
                         "bodyType": "raw",
                         "contentType": "application/json",
-                        "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{1.email}}\",\"name\":\"{{1.name}}\"}]}],\"from\":{\"email\":\"{{4.from_email}}\",\"name\":\"{{4.business}}\"},\"reply_to\":{\"email\":\"{{4.owner_email}}\"},\"subject\":\"{{45.email_subject}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"{{45.email_body}}\"},{\"type\":\"text/html\",\"value\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{45.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}]}"
+                        "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{45.email_subject}}\",\"text\":\"{{45.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{45.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
                       },
                       "metadata": {
                         "designer": {

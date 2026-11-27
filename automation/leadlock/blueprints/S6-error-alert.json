@@ -238,13 +238,13 @@
               "version": 3,
               "parameters": {},
               "mapper": {
-                "url": "https://api.sendgrid.com/v3/mail/send",
+                "url": "https://api.resend.com/emails",
                 "serializeUrl": false,
                 "method": "post",
                 "headers": [
                   {
                     "name": "Authorization",
-                    "value": "Bearer {{2.sendgrid_key}}"
+                    "value": "Bearer {{2.resend_key}}"
                   }
                 ],
                 "qs": [],
@@ -262,7 +262,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{2.owner_email}}\",\"name\":\"LeadLock owner\"}]}],\"from\":{\"email\":\"{{2.alert_from_email}}\",\"name\":\"LeadLock Alerts\"},\"reply_to\":{\"email\":\"{{2.owner_email}}\"},\"subject\":\"LeadLock problem: {{3.step}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\"},{\"type\":\"text/html\",\"value\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\"}]}"
+                "data": "{\"from\":\"\\\"LeadLock Alerts\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"LeadLock problem: {{3.step}}\",\"text\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\",\"html\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\"}"
               },
               "metadata": {
                 "designer": {

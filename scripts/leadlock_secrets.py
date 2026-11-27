@@ -30,11 +30,12 @@ ROTATE_DAYS = 90
 KEYS = {
     # name: (what it is, needed from step)
     "anthropic": ("Anthropic API key 'LeadLock Make'", "0.1"),
-    "sendgrid": ("SendGrid API key 'LeadLock Make' (Mail Send only)", "0.1"),
     "airtable": ("Airtable token 'LeadLock Make' (3 scopes, LeadLock base)", "0.1"),
     "twilio_account_sid": ("Twilio Account SID (AC...)", "1.1"),
     "twilio_api_key": ("Twilio API key SID (SK...)", "1.1"),
     "twilio_api_secret": ("Twilio API key secret", "1.1"),
+    "resend": ("Resend API key 'LeadLock Make' (Sending access, firstminutereply.com)", "1.5"),
+    # SendGrid was replaced by Resend at step 1.5; remove its old entry with: delete sendgrid
     "internal_key": ("fmr_config internal_key", "2.3"),
     "twilio_inbound_token": ("fmr_config twilio_inbound_token", "2.3"),
 }

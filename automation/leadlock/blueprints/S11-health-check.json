@@ -235,13 +235,13 @@
               "version": 3,
               "parameters": {},
               "mapper": {
-                "url": "https://api.sendgrid.com/v3/mail/send",
+                "url": "https://api.resend.com/emails",
                 "serializeUrl": false,
                 "method": "post",
                 "headers": [
                   {
                     "name": "Authorization",
-                    "value": "Bearer {{1.sendgrid_key}}"
+                    "value": "Bearer {{1.resend_key}}"
                   }
                 ],
                 "qs": [],
@@ -259,7 +259,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{1.owner_email}}\",\"name\":\"LeadLock owner\"}]}],\"from\":{\"email\":\"{{1.alert_from_email}}\",\"name\":\"LeadLock Health\"},\"reply_to\":{\"email\":\"{{1.owner_email}}\"},\"subject\":\"LeadLock daily check: test lead {{7.test_lead}}\",\"content\":[{\"type\":\"text/plain\",\"value\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"},{\"type\":\"text/html\",\"value\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}]}"
+                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"LeadLock daily check: test lead {{7.test_lead}}\",\"text\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\",\"html\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}"
               },
               "metadata": {
                 "designer": {

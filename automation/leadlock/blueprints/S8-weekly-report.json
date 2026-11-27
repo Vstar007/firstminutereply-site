@@ -424,13 +424,13 @@
               "version": 3,
               "parameters": {},
               "mapper": {
-                "url": "https://api.sendgrid.com/v3/mail/send",
+                "url": "https://api.resend.com/emails",
                 "serializeUrl": false,
                 "method": "post",
                 "headers": [
                   {
                     "name": "Authorization",
-                    "value": "Bearer {{1.sendgrid_key}}"
+                    "value": "Bearer {{1.resend_key}}"
                   }
                 ],
                 "qs": [],
@@ -448,7 +448,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"personalizations\":[{\"to\":[{\"email\":\"{{3.fields.owner_email}}\",\"name\":\"{{3.fields.business_name}}\"}]}],\"from\":{\"email\":\"{{1.alert_from_email}}\",\"name\":\"LeadLock\"},\"reply_to\":{\"email\":\"{{1.owner_email}}\"},\"subject\":\"Your LeadLock week: {{7.leads}} leads, {{7.booked}} booked\",\"content\":[{\"type\":\"text/plain\",\"value\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\"},{\"type\":\"text/html\",\"value\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\"}]}"
+                "data": "{\"from\":\"\\\"LeadLock\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{3.fields.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"Your LeadLock week: {{7.leads}} leads, {{7.booked}} booked\",\"text\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\",\"html\":\"LeadLock weekly for {{3.fields.business_name}}: {{7.leads}} new leads, answered in {{7.avg_seconds}}s on average. {{7.calls}} missed calls texted back. {{7.booked}} marked booked (about ${{7.value}}). Reply 1/2/3 to lead alerts to keep this count right.\"}"
               },
               "metadata": {
                 "designer": {

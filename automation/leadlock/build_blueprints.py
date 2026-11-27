@@ -4,7 +4,7 @@ Run:  python automation/leadlock/build_blueprints.py
 Output: automation/leadlock/blueprints/*.json (import each in Make: Scenarios > ... > Import Blueprint)
 
 The blueprints use only Make's built-in apps (Webhooks, HTTP, JSON, Router, Iterator,
-Tools, Data store). Every external call (Claude, Twilio, SendGrid, Airtable, Turnstile)
+Tools, Data store). Every external call (Claude, Twilio, Resend, Airtable, Turnstile)
 goes through the HTTP app, and every secret is read at run time from the
 `fmr_config` data store record "main". No secret is ever written into a blueprint.
 
@@ -181,18 +181,20 @@ class Blueprint:
                          + m(f"{cfg}.twilio_sid") + f"/{resource}.json",
                          "post", form=form, basic=twilio_auth(cfg), **kw)
 
-    def sendgrid(self, label, cfg, *, to, to_name, from_email, from_name, reply_to,
-                 subject, text, html, **kw):
+    def resend(self, label, cfg, *, to, to_name, from_email, from_name, reply_to,
+               subject, text, html, **kw):
+        """Send one email through Resend (POST /emails). to_name is kept for call-site symmetry;
+        the recipient is the bare address so a name with '<' or ',' can't break the field."""
         body = (
-            '{"personalizations":[{"to":[{"email":"' + to + '","name":"' + to_name + '"}]}],'
-            '"from":{"email":"' + from_email + '","name":"' + from_name + '"},'
-            '"reply_to":{"email":"' + reply_to + '"},'
+            '{"from":"\\"' + from_name + '\\" <' + from_email + '>",'   # quoted display name
+            '"to":["' + to + '"],'
+            '"reply_to":"' + reply_to + '",'
             '"subject":"' + subject + '",'
-            '"content":[{"type":"text/plain","value":"' + text + '"},'
-            '{"type":"text/html","value":"' + html + '"}]}'
+            '"text":"' + text + '",'
+            '"html":"' + html + '"}'
         )
-        return self.http(label, "https://api.sendgrid.com/v3/mail/send", "post",
-                         headers={"Authorization": f"Bearer {m(f'{cfg}.sendgrid_key')}"},
+        return self.http(label, "https://api.resend.com/emails", "post",
+                         headers={"Authorization": f"Bearer {m(f'{cfg}.resend_key')}"},
                          json_body=body, **kw)
 
     def alert(self, cfg, scenario, step, detail, *, email="", phone="", client=""):
@@ -209,7 +211,7 @@ class Blueprint:
         """Error handler: report to S6, then park the run and retry it automatically.
 
         Break stores the run as an incomplete execution (scenario setting dlq=true) and
-        retries the failed module 3 times, 15 minutes apart, so a brief Twilio/SendGrid/
+        retries the failed module 3 times, 15 minutes apart, so a brief Twilio/Resend/
         Airtable outage delays the message instead of losing it.
         """
         return [self.alert(cfg, scenario, step,
@@ -507,7 +509,7 @@ def process_lead():
                       {"To": m("1.phone"), "From": m(f"{X}.twilio_from"), "Body": sms_text},
                       filter=filt("Lead can get SMS", [cond(m("1.sms_ok"), "text:equal", "true")]),
                       onerror=b.on_fail(CFG, "S3", "lead_sms", **who))],
-            [b.sendgrid("Email to lead", CFG, to=m("1.email"), to_name=m("1.name"),
+            [b.resend("Email to lead", CFG, to=m("1.email"), to_name=m("1.name"),
                         from_email=m(f"{X}.from_email"), from_name=m(f"{X}.business"),
                         reply_to=m(f"{X}.owner_email"), subject=m(f"{V}.email_subject"),
                         text=m(f"{V}.email_body"), html=html,
@@ -618,7 +620,7 @@ def followup():
                       {"To": m(lf("phone")), "From": m(lf("twilio_from")), "Body": sms_text},
                       filter=filt("Lead can get SMS", [cond(m(lf("sms_ok")), "text:equal", "true")]),
                       onerror=b.on_fail(CFG, "S4", "followup_sms", **who))],
-            [b.sendgrid("Follow-up email", CFG, to=m(lf("email")), to_name=m(lf("name")),
+            [b.resend("Follow-up email", CFG, to=m(lf("email")), to_name=m(lf("name")),
                         from_email=m(lf("from_email")), from_name=m(f"{X}.business"),
                         reply_to=m(lf("owner_email")), subject=m(f"{V}.email_subject"),
                         text=m(f"{V}.email_body"), html=html,
@@ -908,7 +910,7 @@ def error_alert():
         [b.twilio("SMS to owner", CFG, "Messages",
                   {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
                   onerror=[b.ignore()])],
-        [b.sendgrid("Email to owner", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+        [b.resend("Email to owner", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
                     from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Alerts",
                     reply_to=m(f"{CFG}.owner_email"), subject="LeadLock problem: " + m("3.step"),
                     text=text, html=text, onerror=[b.ignore()])],
@@ -955,7 +957,7 @@ def weekly_report():
                   {"To": m(f"{I}.fields.owner_phone"), "From": m(f"{I}.fields.twilio_from"), "Body": text},
                   filter=filt("Owner phone set", [cond(m(f"{I}.fields.owner_phone"), "exist")]),
                   onerror=b.on_fail(CFG, "S8", "report_sms", client=m(f"{I}.fields.client_id")))],
-        [b.sendgrid("Email the report", CFG, to=m(f"{I}.fields.owner_email"), to_name=m(f"{I}.fields.business_name"),
+        [b.resend("Email the report", CFG, to=m(f"{I}.fields.owner_email"), to_name=m(f"{I}.fields.business_name"),
                     from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
                     reply_to=m(f"{CFG}.owner_email"),
                     subject="Your LeadLock week: " + m(f"{N}.leads") + " leads, " + m(f"{N}.booked") + " booked",
@@ -1021,7 +1023,7 @@ def health_check():
     text = ("LeadLock daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
             + m(f"{V}.test_lead") + ". If the test lead failed, open Make and check S1-S6 are ON and "
             "the scenario history for errors.")
-    report = b.sendgrid("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+    report = b.resend("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
                         from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
                         reply_to=m(f"{CFG}.owner_email"),
                         subject="LeadLock daily check: test lead " + m(f"{V}.test_lead"),
