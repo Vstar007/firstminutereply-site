@@ -275,8 +275,7 @@
             "name": "value",
             "value": "{{formatNumber(length(5.data.records) * ifempty(3.fields.avg_job_value;0);0)}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -326,7 +325,7 @@
                 "useMtls": false,
                 "followAllRedirects": false,
                 "bodyType": "x_www_form_urlencoded",
-                "fields": [
+                "formFields": [
                   {
                     "key": "To",
                     "value": "{{3.fields.owner_phone}}"
@@ -402,8 +401,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {
@@ -511,8 +510,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {

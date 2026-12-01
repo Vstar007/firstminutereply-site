@@ -130,7 +130,7 @@
       "version": 1,
       "parameters": {},
       "mapper": {
-        "duration": "90"
+        "duration": 90
       },
       "metadata": {
         "designer": {
@@ -202,8 +202,7 @@
             "name": "test_lead",
             "value": "{{if(length(6.data.records) > 0; passed; FAILED)}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -312,7 +311,7 @@
                 "useMtls": false,
                 "followAllRedirects": false,
                 "bodyType": "x_www_form_urlencoded",
-                "fields": [
+                "formFields": [
                   {
                     "key": "To",
                     "value": "{{1.owner_phone}}"
@@ -592,7 +591,7 @@
                 "useMtls": false,
                 "followAllRedirects": false,
                 "bodyType": "x_www_form_urlencoded",
-                "fields": [
+                "formFields": [
                   {
                     "key": "To",
                     "value": "{{1.owner_phone}}"

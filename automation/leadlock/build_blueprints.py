@@ -124,8 +124,8 @@ class Blueprint:
 
     def setvars(self, label, variables: dict[str, str], **kw):
         return self.mod("util:SetVariables", 1, {
-            "variables": [{"name": k, "value": v} for k, v in variables.items()],
-            "scope": "roundtrip"}, label=label, **kw)
+            "variables": [{"name": k, "value": v} for k, v in variables.items()]},
+            label=label, **kw)   # lifetime defaults to "one cycle"; Make's schema has no "scope" field
 
     def http(self, label, url, method="get", *, headers=None, qs=None, json_body=None,
              form=None, basic=None, timeout="", **kw):
@@ -143,8 +143,9 @@ class Blueprint:
         if json_body is not None:
             mp.update(bodyType="raw", contentType="application/json", data=json_body)
         elif form is not None:
+            # Make's http v3 name for form fields is "formFields"; "fields" is dropped as unknown.
             mp.update(bodyType="x_www_form_urlencoded",
-                      fields=[{"key": k, "value": v} for k, v in form.items()])
+                      formFields=[{"key": k, "value": v} for k, v in form.items()])
         else:
             mp["bodyType"] = ""
         return self.mod("http:ActionSendData", 3, mp, label=label, **kw)
@@ -166,7 +167,7 @@ class Blueprint:
 
     def respond(self, label, body, content_type):
         return self.mod("gateway:WebhookRespond", 1, {
-            "status": "200", "body": body,
+            "status": 200, "body": body,
             "headers": [{"key": "Content-Type", "value": content_type}]}, label=label)
 
     # ---- service shortcuts
@@ -219,7 +220,7 @@ class Blueprint:
                 self.retry()]
 
     def retry(self):
-        return self.mod("builtin:Break", 1, {"retry": True, "count": "3", "interval": "15"})
+        return self.mod("builtin:Break", 1, {"retry": True, "count": 3, "interval": 15})
 
     def claude(self, label, cfg, system, user, schema, max_tokens=1500):
         body = (
@@ -1009,7 +1010,7 @@ def health_check():
                    '"message":"Automated test lead","zip":"","source":"website","campaign":"health-check",'
                    '"dedupe_key":"health|' + m("now") + '","received_at":"' + m("now") + '"}')
     probe["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
-    wait = b.mod("util:FunctionSleep", 1, {"duration": "90"}, label="Wait 90s for S3")
+    wait = b.mod("util:FunctionSleep", 1, {"duration": 90}, label="Wait 90s for S3")
     found = b.airtable("Did the test lead arrive?", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({email}='" + m(f"{CFG}.health_email")
                            + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)",
@@ -1100,6 +1101,22 @@ def validate(bp) -> list[str]:
             for h in d.get("onerror", []):
                 seen.add(h["id"])
                 check_refs(h.get("mapper"), known, f"error handler {h['id']}")
+            # Field names and types must match Make's module schemas (checked with Make's validator,
+            # 2026-11-30). A wrong name is silently dropped on import, so fail the build instead.
+            mp = d.get("mapper") or {}
+            if d["module"] == "http:ActionSendData" and mp.get("bodyType") == "x_www_form_urlencoded":
+                if "fields" in mp or not isinstance(mp.get("formFields"), list):
+                    errors.append(f"{label}: form body must be in 'formFields'")
+            if d["module"] == "util:SetVariables" and "scope" in mp:
+                errors.append(f"{label}: 'scope' is not a Set variables field")
+            for mod_name, key in (("builtin:Break", "count"), ("builtin:Break", "interval"),
+                                  ("util:FunctionSleep", "duration"), ("gateway:WebhookRespond", "status")):
+                if d["module"] == mod_name and not isinstance(mp.get(key), int):
+                    errors.append(f"{label}: '{key}' must be a number")
+            for h in d.get("onerror", []):
+                hm = h.get("mapper") or {}
+                if h["module"] == "builtin:Break" and not all(isinstance(hm.get(k), int) for k in ("count", "interval")):
+                    errors.append(f"error handler {h['id']}: Break count/interval must be numbers")
             if d["module"] == "http:ActionSendData" and d["mapper"].get("bodyType") == "raw":
                 body = re.sub(r"\{\{.*?\}\}", "0", d["mapper"]["data"], flags=re.S)
                 try:

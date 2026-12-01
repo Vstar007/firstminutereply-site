@@ -96,8 +96,7 @@
             "name": "token",
             "value": ""
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -122,8 +121,7 @@
             "name": "dedupe_key",
             "value": "{{3.client_id}}|{{3.digits}}|{{3.email}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -526,8 +524,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -645,8 +643,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -759,8 +757,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {
@@ -899,8 +897,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {

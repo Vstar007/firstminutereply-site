@@ -56,8 +56,7 @@
             "name": "status",
             "value": "{{lower(replace(1.DialCallStatus;/[^A-Za-z-]/g;emptystring))}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -148,7 +147,7 @@
               "version": 1,
               "parameters": {},
               "mapper": {
-                "status": "200",
+                "status": 200,
                 "body": "<Response><Dial timeout=\"20\" action=\"{{2.missed_call_url}}?token={{2.twilio_inbound_token}}&amp;stage=after\">{{ifempty(4.data.records[1].fields.forward_phone;4.data.records[1].fields.owner_phone)}}</Dial></Response>",
                 "headers": [
                   {
@@ -191,7 +190,7 @@
               "version": 1,
               "parameters": {},
               "mapper": {
-                "status": "200",
+                "status": 200,
                 "body": "<Response><Say>Sorry we missed your call. We will text you right away.</Say></Response>",
                 "headers": [
                   {
@@ -376,8 +375,7 @@
                     "name": "ok",
                     "value": "yes"
                   }
-                ],
-                "scope": "roundtrip"
+                ]
               },
               "metadata": {
                 "designer": {
@@ -444,7 +442,7 @@
                         "useMtls": false,
                         "followAllRedirects": false,
                         "bodyType": "x_www_form_urlencoded",
-                        "fields": [
+                        "formFields": [
                           {
                             "key": "To",
                             "value": "{{3.from}}"
@@ -509,8 +507,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -549,7 +547,7 @@
                         "useMtls": false,
                         "followAllRedirects": false,
                         "bodyType": "x_www_form_urlencoded",
-                        "fields": [
+                        "formFields": [
                           {
                             "key": "To",
                             "value": "{{4.data.records[1].fields.owner_phone}}"
@@ -614,8 +612,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -712,8 +710,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -738,7 +736,7 @@
               "version": 1,
               "parameters": {},
               "mapper": {
-                "status": "200",
+                "status": 200,
                 "body": "<Response></Response>",
                 "headers": [
                   {

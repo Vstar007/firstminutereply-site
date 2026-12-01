@@ -96,8 +96,7 @@
             "name": "token",
             "value": "{{replace(replace(substring(1.turnstile_token;0;2048);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -122,8 +121,7 @@
             "name": "dedupe_key",
             "value": "{{3.client_id}}|{{3.digits}}|{{3.email}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -586,8 +584,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -705,8 +703,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -819,8 +817,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {
@@ -959,8 +957,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {

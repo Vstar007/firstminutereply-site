@@ -195,8 +195,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {
@@ -370,8 +370,8 @@
                   "parameters": {},
                   "mapper": {
                     "retry": true,
-                    "count": "3",
-                    "interval": "15"
+                    "count": 3,
+                    "interval": 15
                   },
                   "metadata": {
                     "designer": {

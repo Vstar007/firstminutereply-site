@@ -68,8 +68,7 @@
             "name": "client_id",
             "value": "{{replace(replace(substring(1.client_id;0;40);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -190,7 +189,7 @@
                 "useMtls": false,
                 "followAllRedirects": false,
                 "bodyType": "x_www_form_urlencoded",
-                "fields": [
+                "formFields": [
                   {
                     "key": "To",
                     "value": "{{2.owner_phone}}"

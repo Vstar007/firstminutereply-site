@@ -143,8 +143,7 @@
             "name": "first_name",
             "value": "{{replace(replace(substring(first(split(1.name;space));0;40);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
           }
-        ],
-        "scope": "roundtrip"
+        ]
       },
       "metadata": {
         "designer": {
@@ -343,8 +342,7 @@
                             "name": "ai_used",
                             "value": "true"
                           }
-                        ],
-                        "scope": "roundtrip"
+                        ]
                       },
                       "metadata": {
                         "designer": {
@@ -431,7 +429,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{1.phone}}"
@@ -508,8 +506,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -617,8 +615,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -657,7 +655,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{4.owner_phone}}"
@@ -733,8 +731,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -773,7 +771,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{4.owner_phone}}"
@@ -855,8 +853,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -953,8 +951,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1012,8 +1010,7 @@
                             "name": "ai_used",
                             "value": "false"
                           }
-                        ],
-                        "scope": "roundtrip"
+                        ]
                       },
                       "metadata": {
                         "designer": {
@@ -1149,7 +1146,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{1.phone}}"
@@ -1226,8 +1223,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1335,8 +1332,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1375,7 +1372,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{4.owner_phone}}"
@@ -1451,8 +1448,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1491,7 +1488,7 @@
                                 "useMtls": false,
                                 "followAllRedirects": false,
                                 "bodyType": "x_www_form_urlencoded",
-                                "fields": [
+                                "formFields": [
                                   {
                                     "key": "To",
                                     "value": "{{4.owner_phone}}"
@@ -1573,8 +1570,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1671,8 +1668,8 @@
                                   "parameters": {},
                                   "mapper": {
                                     "retry": true,
-                                    "count": "3",
-                                    "interval": "15"
+                                    "count": 3,
+                                    "interval": 15
                                   },
                                   "metadata": {
                                     "designer": {
@@ -1734,8 +1731,7 @@
                     "name": "ai_used",
                     "value": "false"
                   }
-                ],
-                "scope": "roundtrip"
+                ]
               },
               "metadata": {
                 "designer": {
@@ -1843,7 +1839,7 @@
                         "useMtls": false,
                         "followAllRedirects": false,
                         "bodyType": "x_www_form_urlencoded",
-                        "fields": [
+                        "formFields": [
                           {
                             "key": "To",
                             "value": "{{1.phone}}"
@@ -1920,8 +1916,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -2029,8 +2025,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -2069,7 +2065,7 @@
                         "useMtls": false,
                         "followAllRedirects": false,
                         "bodyType": "x_www_form_urlencoded",
-                        "fields": [
+                        "formFields": [
                           {
                             "key": "To",
                             "value": "{{4.owner_phone}}"
@@ -2145,8 +2141,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -2185,7 +2181,7 @@
                         "useMtls": false,
                         "followAllRedirects": false,
                         "bodyType": "x_www_form_urlencoded",
-                        "fields": [
+                        "formFields": [
                           {
                             "key": "To",
                             "value": "{{4.owner_phone}}"
@@ -2267,8 +2263,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
@@ -2365,8 +2361,8 @@
                           "parameters": {},
                           "mapper": {
                             "retry": true,
-                            "count": "3",
-                            "interval": "15"
+                            "count": 3,
+                            "interval": 15
                           },
                           "metadata": {
                             "designer": {
