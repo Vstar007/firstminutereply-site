@@ -810,7 +810,22 @@
                                   "y": 400,
                                   "name": "Alert S6: ai_output_rejected"
                                 }
-                              }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 40,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": null,
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3300,
+                                      "y": 600
+                                    }
+                                  }
+                                }
+                              ]
                             }
                           ]
                         },
@@ -1147,7 +1162,22 @@
                           "y": 400,
                           "name": "Alert S6: claude_failed"
                         }
-                      }
+                      },
+                      "onerror": [
+                        {
+                          "id": 41,
+                          "module": "builtin:Ignore",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": null,
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 600
+                            }
+                          }
+                        }
+                      ]
                     }
                   ]
                 },

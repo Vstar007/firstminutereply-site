@@ -238,7 +238,30 @@ class Blueprint:
                          json_body=body, timeout="40",
                          onerror=[self.resume({"statusCode": "0", "data": ""})])
 
+    def protect(self, flow, retry=True):
+        """Instant scenarios answer a live lead, so no web call may fail without a plan.
+        Any web call that has no error handler gets one:
+        - an "Alert S6: ..." call -> Ignore, so a failed alert never blocks the lead's message;
+        - any other call -> report to S6, then park the run and retry it (on_fail)."""
+        cfg = next((d["id"] for d in flow if d["module"] == "datastore:GetRecord"), None)
+        scen = self.name.split(" - ")[0].replace("LeadLock ", "")
+
+        def walk(mods):
+            for d in mods:
+                if d["module"] == "http:ActionSendData" and not d.get("onerror"):
+                    label = d["metadata"]["designer"].get("name", "web call")
+                    if label.startswith("Alert S6"):
+                        d["onerror"] = [self.ignore()]
+                    elif retry:   # scheduled scenarios simply run again next time
+                        step = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+                        d["onerror"] = self.on_fail(cfg, scen, step)
+                for r in d.get("routes", []):
+                    walk(r["flow"])
+        if cfg is not None:
+            walk(flow)
+
     def build(self, flow, instant=True):
+        self.protect(flow, retry=instant)
         place(flow, 0, 0)
         return {
             "name": self.name,
@@ -1104,6 +1127,9 @@ def validate(bp) -> list[str]:
             # Field names and types must match Make's module schemas (checked with Make's validator,
             # 2026-11-30). A wrong name is silently dropped on import, so fail the build instead.
             mp = d.get("mapper") or {}
+            if d["module"] == "http:ActionSendData" and not d.get("onerror") and (
+                    bp["metadata"].get("instant") or label.split("(", 1)[-1].startswith("Alert S6")):
+                errors.append(f"{label}: web call needs an error handler")
             if d["module"] == "http:ActionSendData" and mp.get("bodyType") == "x_www_form_urlencoded":
                 if "fields" in mp or not isinstance(mp.get("formFields"), list):
                     errors.append(f"{label}: form body must be in 'formFields'")
