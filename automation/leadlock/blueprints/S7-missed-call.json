@@ -46,15 +46,15 @@
         "variables": [
           {
             "name": "from",
-            "value": "+{{replace(1.From;/\\D/g;emptystring)}}"
+            "value": "+{{replace(1.From;\"/\\D/g\";emptystring)}}"
           },
           {
             "name": "to",
-            "value": "+{{replace(1.To;/\\D/g;emptystring)}}"
+            "value": "+{{replace(1.To;\"/\\D/g\";emptystring)}}"
           },
           {
             "name": "status",
-            "value": "{{lower(replace(1.DialCallStatus;/[^A-Za-z-]/g;emptystring))}}"
+            "value": "{{lower(replace(1.DialCallStatus;\"/[^A-Za-z-]/g\";emptystring))}}"
           }
         ]
       },
@@ -82,7 +82,10 @@
       "id": 4,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
         "serializeUrl": false,
@@ -104,11 +107,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -129,7 +128,10 @@
           "id": 23,
           "module": "http:ActionSendData",
           "version": 3,
-          "parameters": {},
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
           "mapper": {
             "url": "{{2.error_alert_url}}",
             "serializeUrl": false,
@@ -137,17 +139,14 @@
             "headers": [],
             "qs": [],
             "parseResponse": true,
-            "authUser": "",
-            "authPass": "",
-            "timeout": "10",
             "shareCookies": false,
-            "ca": "",
             "rejectUnauthorized": true,
             "followRedirect": true,
             "useQuerystring": false,
             "gzip": true,
             "useMtls": false,
             "followAllRedirects": false,
+            "timeout": 10,
             "bodyType": "raw",
             "contentType": "application/json",
             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"find_client_by_number\",\"detail\":\"find_client_by_number failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -286,7 +285,10 @@
               "id": 8,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
                 "serializeUrl": false,
@@ -312,11 +314,7 @@
                   }
                 ],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
@@ -354,7 +352,10 @@
                   "id": 25,
                   "module": "http:ActionSendData",
                   "version": 3,
-                  "parameters": {},
+                  "parameters": {
+                    "handleErrors": true,
+                    "useNewZLibDeCompress": true
+                  },
                   "mapper": {
                     "url": "{{2.error_alert_url}}",
                     "serializeUrl": false,
@@ -362,17 +363,14 @@
                     "headers": [],
                     "qs": [],
                     "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
                     "shareCookies": false,
-                    "ca": "",
                     "rejectUnauthorized": true,
                     "followRedirect": true,
                     "useQuerystring": false,
                     "gzip": true,
                     "useMtls": false,
                     "followAllRedirects": false,
+                    "timeout": 10,
                     "bodyType": "raw",
                     "contentType": "application/json",
                     "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"already_texted_this_caller_today\",\"detail\":\"already_texted_this_caller_today failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -408,7 +406,10 @@
               "id": 9,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://lookups.twilio.com/v2/PhoneNumbers/{{3.from}}",
                 "serializeUrl": false,
@@ -421,17 +422,16 @@
                   }
                 ],
                 "parseResponse": true,
-                "authUser": "{{2.twilio_api_key}}",
-                "authPass": "{{2.twilio_api_secret}}",
-                "timeout": "10",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "timeout": 10,
+                "authUser": "{{2.twilio_api_key}}",
+                "authPass": "{{2.twilio_api_secret}}",
                 "bodyType": ""
               },
               "metadata": {
@@ -530,7 +530,10 @@
                       "id": 14,
                       "module": "http:ActionSendData",
                       "version": 3,
-                      "parameters": {},
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
                       "mapper": {
                         "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
                         "serializeUrl": false,
@@ -538,17 +541,15 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{2.twilio_api_key}}",
-                        "authPass": "{{2.twilio_api_secret}}",
-                        "timeout": "",
                         "shareCookies": false,
-                        "ca": "",
                         "rejectUnauthorized": true,
                         "followRedirect": true,
                         "useQuerystring": false,
                         "gzip": true,
                         "useMtls": false,
                         "followAllRedirects": false,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
                         "bodyType": "x_www_form_urlencoded",
                         "formFields": [
                           {
@@ -561,7 +562,7 @@
                           },
                           {
                             "key": "Body",
-                            "value": "Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out."
+                            "value": "Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;\"our team\");0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out."
                           }
                         ]
                       },
@@ -577,7 +578,10 @@
                           "id": 12,
                           "module": "http:ActionSendData",
                           "version": 3,
-                          "parameters": {},
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
                           "mapper": {
                             "url": "{{2.error_alert_url}}",
                             "serializeUrl": false,
@@ -585,17 +589,14 @@
                             "headers": [],
                             "qs": [],
                             "parseResponse": true,
-                            "authUser": "",
-                            "authPass": "",
-                            "timeout": "10",
                             "shareCookies": false,
-                            "ca": "",
                             "rejectUnauthorized": true,
                             "followRedirect": true,
                             "useQuerystring": false,
                             "gzip": true,
                             "useMtls": false,
                             "followAllRedirects": false,
+                            "timeout": 10,
                             "bodyType": "raw",
                             "contentType": "application/json",
                             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"text_back\",\"detail\":\"text_back failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"
@@ -635,7 +636,10 @@
                       "id": 17,
                       "module": "http:ActionSendData",
                       "version": 3,
-                      "parameters": {},
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
                       "mapper": {
                         "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
                         "serializeUrl": false,
@@ -643,17 +647,15 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "{{2.twilio_api_key}}",
-                        "authPass": "{{2.twilio_api_secret}}",
-                        "timeout": "",
                         "shareCookies": false,
-                        "ca": "",
                         "rejectUnauthorized": true,
                         "followRedirect": true,
                         "useQuerystring": false,
                         "gzip": true,
                         "useMtls": false,
                         "followAllRedirects": false,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
                         "bodyType": "x_www_form_urlencoded",
                         "formFields": [
                           {
@@ -682,7 +684,10 @@
                           "id": 15,
                           "module": "http:ActionSendData",
                           "version": 3,
-                          "parameters": {},
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
                           "mapper": {
                             "url": "{{2.error_alert_url}}",
                             "serializeUrl": false,
@@ -690,17 +695,14 @@
                             "headers": [],
                             "qs": [],
                             "parseResponse": true,
-                            "authUser": "",
-                            "authPass": "",
-                            "timeout": "10",
                             "shareCookies": false,
-                            "ca": "",
                             "rejectUnauthorized": true,
                             "followRedirect": true,
                             "useQuerystring": false,
                             "gzip": true,
                             "useMtls": false,
                             "followAllRedirects": false,
+                            "timeout": 10,
                             "bodyType": "raw",
                             "contentType": "application/json",
                             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"notify_contractor\",\"detail\":\"notify_contractor failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"
@@ -740,7 +742,10 @@
                       "id": 20,
                       "module": "http:ActionSendData",
                       "version": 3,
-                      "parameters": {},
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
                       "mapper": {
                         "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
                         "serializeUrl": false,
@@ -753,11 +758,7 @@
                         ],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "",
-                        "authPass": "",
-                        "timeout": "",
                         "shareCookies": false,
-                        "ca": "",
                         "rejectUnauthorized": true,
                         "followRedirect": true,
                         "useQuerystring": false,
@@ -766,7 +767,7 @@
                         "followAllRedirects": false,
                         "bodyType": "raw",
                         "contentType": "application/json",
-                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"Missed caller\",\"phone\":\"{{3.from}}\",\"source\":\"missed_call\",\"service\":\"Missed phone call\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\",\"client\":[\"{{4.data.records[1].id}}\"],\"business_name\":\"{{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}\",\"twilio_from\":\"{{3.to}}\",\"owner_phone\":\"{{4.data.records[1].fields.owner_phone}}\",\"owner_email\":\"{{4.data.records[1].fields.owner_email}}\",\"from_email\":\"{{4.data.records[1].fields.from_email}}\",\"booking_phone\":\"{{4.data.records[1].fields.booking_phone}}\",\"timezone\":\"{{4.data.records[1].fields.timezone}}\",\"status\":\"Contacted\",\"sms_text\":\"Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;our team);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out.\",\"ai_used\":\"false\",\"sms_ok\":\"true\",\"consent_text\":\"Caller phoned the business; one reply text\",\"consent_at\":\"{{now}}\",\"received_at\":\"{{now}}\",\"logged_at\":\"{{now}}\",\"follow_up_count\":1}}]}"
+                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"Missed caller\",\"phone\":\"{{3.from}}\",\"source\":\"missed_call\",\"service\":\"Missed phone call\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\",\"client\":[\"{{4.data.records[1].id}}\"],\"business_name\":\"{{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;\"our team\");0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}\",\"twilio_from\":\"{{3.to}}\",\"owner_phone\":\"{{4.data.records[1].fields.owner_phone}}\",\"owner_email\":\"{{4.data.records[1].fields.owner_email}}\",\"from_email\":\"{{4.data.records[1].fields.from_email}}\",\"booking_phone\":\"{{4.data.records[1].fields.booking_phone}}\",\"timezone\":\"{{4.data.records[1].fields.timezone}}\",\"status\":\"Contacted\",\"sms_text\":\"Hi, this is {{replace(replace(substring(ifempty(4.data.records[1].fields.business_name;\"our team\");0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}. Sorry we missed your call! What can we help you with? Reply here and we will get right back to you. Reply STOP to opt out.\",\"ai_used\":\"false\",\"sms_ok\":\"true\",\"consent_text\":\"Caller phoned the business; one reply text\",\"consent_at\":\"{{now}}\",\"received_at\":\"{{now}}\",\"logged_at\":\"{{now}}\",\"follow_up_count\":1}}]}"
                       },
                       "metadata": {
                         "designer": {
@@ -780,7 +781,10 @@
                           "id": 18,
                           "module": "http:ActionSendData",
                           "version": 3,
-                          "parameters": {},
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
                           "mapper": {
                             "url": "{{2.error_alert_url}}",
                             "serializeUrl": false,
@@ -788,17 +792,14 @@
                             "headers": [],
                             "qs": [],
                             "parseResponse": true,
-                            "authUser": "",
-                            "authPass": "",
-                            "timeout": "10",
                             "shareCookies": false,
-                            "ca": "",
                             "rejectUnauthorized": true,
                             "followRedirect": true,
                             "useQuerystring": false,
                             "gzip": true,
                             "useMtls": false,
                             "followAllRedirects": false,
+                            "timeout": 10,
                             "bodyType": "raw",
                             "contentType": "application/json",
                             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S7\",\"step\":\"airtable_log\",\"detail\":\"airtable_log failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"{{3.from}}\",\"client_id\":\"{{4.data.records[1].fields.client_id}}\"}"

@@ -37,7 +37,7 @@ def S(expr: str) -> str:
     Regexes use \\x escapes so no literal quote/backslash appears in the formula.
     """
     return (
-        "replace(replace(" + expr + r";/[\x00-\x1F\x7F\x5C\x3C\x3E]+/g;space);/\x22/g;')"
+        "replace(replace(" + expr + r';"/[\x00-\x1F\x7F\x5C\x3C\x3E]+/g";space);"/\x22/g";' + "\"'\")"
     )
 
 
@@ -129,15 +129,18 @@ class Blueprint:
 
     def http(self, label, url, method="get", *, headers=None, qs=None, json_body=None,
              form=None, basic=None, timeout="", **kw):
+        # Only fields Make's runtime accepts: no empty timeout/cert/auth strings (Make rejects
+        # them when the scenario starts, even though the module validator lets them through).
         mp = {
             "url": url, "serializeUrl": False, "method": method,
             "headers": [{"name": k, "value": v} for k, v in (headers or {}).items()],
             "qs": [{"name": k, "value": v} for k, v in (qs or {}).items()],
-            "parseResponse": True, "authUser": "", "authPass": "", "timeout": timeout,
-            "shareCookies": False, "ca": "", "rejectUnauthorized": True,
+            "parseResponse": True, "shareCookies": False, "rejectUnauthorized": True,
             "followRedirect": True, "useQuerystring": False, "gzip": True,
             "useMtls": False, "followAllRedirects": False,
         }
+        if timeout:
+            mp["timeout"] = int(timeout)
         if basic:
             mp["authUser"], mp["authPass"] = basic
         if json_body is not None:
@@ -148,7 +151,8 @@ class Blueprint:
                       formFields=[{"key": k, "value": v} for k, v in form.items()])
         else:
             mp["bodyType"] = ""
-        return self.mod("http:ActionSendData", 3, mp, label=label, **kw)
+        return self.mod("http:ActionSendData", 3, mp,
+                        {"handleErrors": True, "useNewZLibDeCompress": True}, label=label, **kw)
 
     def router(self, label, routes):
         return self.mod("builtin:BasicRouter", 1, None, label=label, routes=routes)
@@ -325,7 +329,7 @@ def claude_ok(c: int) -> tuple[dict, dict]:
 
 
 def ai_text(c: int) -> str:
-    return m(f"first(map({c}.data.content;text;type;text))")
+    return m(f"first(map({c}.data.content;\"text\";\"type\";\"text\"))")
 
 
 def email_html(business: str, body: str, phone: str) -> str:
@@ -348,11 +352,11 @@ def intake(name, fb: bool):
     trig = b.webhook("Facebook lead (swap for Watch Leads)" if fb else "Website form")
     cfg = b.config()
     clean = b.setvars("Clean input", {
-        "client_id": m(r"replace(lower(trim(1." + f["client"] + r"));/[^a-z0-9-]/g;emptystring)"),
+        "client_id": m(r"replace(lower(trim(1." + f["client"] + r'));"/[^a-z0-9-]/g";emptystring)'),
         "name": m(S(cut("trim(1." + f["name"] + ")", 80))),
-        "email": m(cut(r"replace(lower(trim(1." + f["email"] + r"));/[^a-z0-9@._+-]/g;emptystring)", 120)),
-        "digits": m(cut(r"replace(1." + f["phone"] + r";/\D/g;emptystring)", 15)),
-        "zip": m(cut(r"replace(1." + f["zip"] + r";/\D/g;emptystring)", 5)),
+        "email": m(cut(r"replace(lower(trim(1." + f["email"] + r'));"/[^a-z0-9@._+-]/g";emptystring)', 120)),
+        "digits": m(cut(r"replace(1." + f["phone"] + r';"/\D/g";emptystring)', 15)),
+        "zip": m(cut(r"replace(1." + f["zip"] + r';"/\D/g";emptystring)', 5)),
         "service": m(S(cut("1." + f["service"], 160))),
         "message": m(S(cut("1." + f["message"], 1000))),
         "company": m(S(cut("1." + f["company"], 80))),
@@ -390,7 +394,7 @@ def intake(name, fb: bool):
                     filter=filt("Client found", [found]))
         flow.append(ts)
         T = ts["id"]
-        hosts = "," + m(r"replace(lower(" + cf("form_hosts") + r");/\s/g;emptystring)") + ","
+        hosts = "," + m(r"replace(lower(" + cf("form_hosts") + r');"/\s/g";emptystring)') + ","
         dup_gate += [cond(m(f"{T}.data.success"), "text:equal", "true"),
                      cond(hosts, "text:contain", "," + m(f"lower({T}.data.hostname)") + ",")]
     dup = b.airtable("Check duplicate (10 min)", "get", "/Leads", CFG, qs={
@@ -471,16 +475,16 @@ def process_lead():
     K = client["id"]
     cf = lambda f: f"{K}.data.fields.{f}"  # noqa: E731
     ctx = b.setvars("Client context", {
-        "business": m(S(cut(f"ifempty({cf('business_name')};our team)", 80))),
-        "trade": m(S(cut(f"ifempty({cf('trade')};home services)", 60))),
-        "city": m(S(cut(f"ifempty({cf('city')};your area)", 60))),
+        "business": m(S(cut(f"ifempty({cf('business_name')};\"our team\")", 80))),
+        "trade": m(S(cut(f"ifempty({cf('trade')};\"home services\")", 60))),
+        "city": m(S(cut(f"ifempty({cf('city')};\"your area\")", 60))),
         "booking_phone": m(S(cut(cf("booking_phone"), 30))),
-        "promise": m(S(cut(f"ifempty({cf('response_promise')};shortly)", 60))),
+        "promise": m(S(cut(f"ifempty({cf('response_promise')};\"shortly\")", 60))),
         "owner_phone": m(S(cut(cf("owner_phone"), 20))),
         "owner_email": m(S(cut(cf("owner_email"), 120))),
         "twilio_from": m(S(cut(cf("twilio_from"), 20))),
         "from_email": m(S(cut(cf("from_email"), 120))),
-        "timezone": m(S(cut(f"ifempty({cf('timezone')};America/Chicago)", 40))),
+        "timezone": m(S(cut(f"ifempty({cf('timezone')};\"America/Chicago\")", 40))),
         "first_name": m(S(cut("first(split(1.name;space))", 40))),
     })
     X = ctx["id"]
@@ -614,7 +618,7 @@ def followup():
     it = b.iterator("Each lead", m(f"{search['id']}.data.records"))
     I = it["id"]
     lf = lambda f: f"{I}.fields.{f}"  # noqa: E731
-    hour = m(f"formatDate(now;H;ifempty({lf('timezone')};America/Chicago))")
+    hour = m(f"formatDate(now;\"H\";ifempty({lf('timezone')};\"America/Chicago\"))")
     ctx = b.setvars("Lead context", {
         "business": m(S(cut(lf("business_name"), 80))),
         "booking_phone": m(S(cut(lf("booking_phone"), 30))),
@@ -696,12 +700,12 @@ def replies():
     trig = b.webhook("Twilio incoming SMS")
     cfg = b.config()
     v = b.setvars("Clean reply", {
-        "from": "+" + m(r"replace(1.From;/\D/g;emptystring)"),
-        "to": "+" + m(r"replace(1.To;/\D/g;emptystring)"),
+        "from": "+" + m(r'replace(1.From;"/\D/g";emptystring)'),
+        "to": "+" + m(r'replace(1.To;"/\D/g";emptystring)'),
         "body": m(S(cut("1.Body", 600))),
-        "word": m(r"lower(replace(1.Body;/[^A-Za-z]/g;emptystring))"),
-        "code": m(r"substring(replace(1.Body;/\D/g;emptystring);0;1)"),
-        "last4": m(r"substring(replace(1.Body;/\D/g;emptystring);1;5)"),
+        "word": m(r'lower(replace(1.Body;"/[^A-Za-z]/g";emptystring))'),
+        "code": m(r'substring(replace(1.Body;"/\D/g";emptystring);0;1)'),
+        "last4": m(r'substring(replace(1.Body;"/\D/g";emptystring);1;5)'),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
     client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
@@ -828,9 +832,9 @@ def missed_call():
     trig = b.webhook("Twilio incoming call")
     cfg = b.config()
     v = b.setvars("Clean call", {
-        "from": "+" + m(r"replace(1.From;/\D/g;emptystring)"),
-        "to": "+" + m(r"replace(1.To;/\D/g;emptystring)"),
-        "status": m(r"lower(replace(1.DialCallStatus;/[^A-Za-z-]/g;emptystring))"),
+        "from": "+" + m(r'replace(1.From;"/\D/g";emptystring)'),
+        "to": "+" + m(r'replace(1.To;"/\D/g";emptystring)'),
+        "status": m(r'lower(replace(1.DialCallStatus;"/[^A-Za-z-]/g";emptystring))'),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
     client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
@@ -857,7 +861,7 @@ def missed_call():
     done["filter"] = filt("Answered, or not a LeadLock number",
                           [cond(m("3.status"), "exist"), cond(m("3.status"), "text:notpattern", missed_re)],
                           [no_client])
-    biz = m(S(cut(f"ifempty({cf('business_name')};our team)", 80)))
+    biz = m(S(cut(f"ifempty({cf('business_name')};\"our team\")", 80)))
     recent = b.airtable("Already texted this caller today?", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to")
                            + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
@@ -968,7 +972,7 @@ def weekly_report():
         "leads": m(f"length({A}.data.records)"),
         "booked": m(f"length({Bk}.data.records)"),
         "calls": m(f"length({Mc}.data.records)"),
-        "avg_seconds": m(f"round(ifempty(average(map({A}.data.records;fields.response_seconds));0))"),
+        "avg_seconds": m(f"round(ifempty(average(map({A}.data.records;\"fields.response_seconds\"));0))"),
         "value": m(f"formatNumber(length({Bk}.data.records) * ifempty({I}.fields.avg_job_value;0);0)"),
     })
     N = nums["id"]
@@ -1041,7 +1045,7 @@ def health_check():
     F = found["id"]
     status = b.setvars("Health status", {
         "errors": m(f"length({E}.data.records)"),
-        "test_lead": m(f"if(length({F}.data.records) > 0; passed; FAILED)"),
+        "test_lead": m(f"if(length({F}.data.records) > 0; \"passed\"; \"FAILED\")"),
     })
     V = status["id"]
     text = ("LeadLock daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
@@ -1108,6 +1112,10 @@ def validate(bp) -> list[str]:
             if "{{" in rest or "}}}" in s:
                 errors.append(f"{where}: ambiguous braces in {s[:60]!r}")
             for expr in re.findall(r"\{\{(.*?)\}\}", s, flags=re.S):
+                # Make's saved-blueprint grammar needs text and /regex/ arguments in double quotes;
+                # unquoted ones import fine but fail "Scenario validation" when the scenario starts.
+                if re.search(r"[;(]\s*/", expr) or re.search(r";\s*'\s*\)", expr):
+                    errors.append(f"{where}: unquoted regex/text argument in {expr[:60]!r}")
                 for n in REF.findall(expr):
                     if int(n) not in known:
                         errors.append(f"{where}: reference to module {n} not on this path")

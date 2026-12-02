@@ -24,7 +24,10 @@
       "id": 2,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Errors",
         "serializeUrl": false,
@@ -50,11 +53,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -75,7 +74,10 @@
       "id": 3,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "{{1.process_lead_url}}",
         "serializeUrl": false,
@@ -83,17 +85,14 @@
         "headers": [],
         "qs": [],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "15",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
         "gzip": true,
         "useMtls": false,
         "followAllRedirects": false,
+        "timeout": 15,
         "bodyType": "raw",
         "contentType": "application/json",
         "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"LeadLock Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
@@ -144,7 +143,10 @@
       "id": 6,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
         "serializeUrl": false,
@@ -166,11 +168,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -200,7 +198,7 @@
           },
           {
             "name": "test_lead",
-            "value": "{{if(length(6.data.records) > 0; passed; FAILED)}}"
+            "value": "{{if(length(6.data.records) > 0; \"passed\"; \"FAILED\")}}"
           }
         ]
       },
@@ -232,7 +230,10 @@
               "id": 9,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.resend.com/emails",
                 "serializeUrl": false,
@@ -245,11 +246,7 @@
                 ],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
@@ -291,7 +288,10 @@
               "id": 11,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Messages.json",
                 "serializeUrl": false,
@@ -299,17 +299,15 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "{{1.twilio_api_key}}",
-                "authPass": "{{1.twilio_api_secret}}",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "authUser": "{{1.twilio_api_key}}",
+                "authPass": "{{1.twilio_api_secret}}",
                 "bodyType": "x_www_form_urlencoded",
                 "formFields": [
                   {
@@ -376,7 +374,10 @@
               "id": 13,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
                 "serializeUrl": false,
@@ -389,11 +390,7 @@
                 ],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
@@ -445,7 +442,10 @@
               "id": 14,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Clients",
                 "serializeUrl": false,
@@ -467,11 +467,7 @@
                   }
                 ],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
@@ -520,7 +516,10 @@
               "id": 16,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads",
                 "serializeUrl": false,
@@ -546,11 +545,7 @@
                   }
                 ],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
@@ -571,7 +566,10 @@
               "id": 18,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Messages.json",
                 "serializeUrl": false,
@@ -579,17 +577,15 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "{{1.twilio_api_key}}",
-                "authPass": "{{1.twilio_api_secret}}",
-                "timeout": "",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "authUser": "{{1.twilio_api_key}}",
+                "authPass": "{{1.twilio_api_secret}}",
                 "bodyType": "x_www_form_urlencoded",
                 "formFields": [
                   {

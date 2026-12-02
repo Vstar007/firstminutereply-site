@@ -46,47 +46,47 @@
         "variables": [
           {
             "name": "client_id",
-            "value": "{{replace(lower(trim(1.client_id));/[^a-z0-9-]/g;emptystring)}}"
+            "value": "{{replace(lower(trim(1.client_id));\"/[^a-z0-9-]/g\";emptystring)}}"
           },
           {
             "name": "name",
-            "value": "{{replace(replace(substring(trim(1.name);0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(trim(1.name);0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "email",
-            "value": "{{substring(replace(lower(trim(1.email));/[^a-z0-9@._+-]/g;emptystring);0;120)}}"
+            "value": "{{substring(replace(lower(trim(1.email));\"/[^a-z0-9@._+-]/g\";emptystring);0;120)}}"
           },
           {
             "name": "digits",
-            "value": "{{substring(replace(1.phone;/\\D/g;emptystring);0;15)}}"
+            "value": "{{substring(replace(1.phone;\"/\\D/g\";emptystring);0;15)}}"
           },
           {
             "name": "zip",
-            "value": "{{substring(replace(1.zip;/\\D/g;emptystring);0;5)}}"
+            "value": "{{substring(replace(1.zip;\"/\\D/g\";emptystring);0;5)}}"
           },
           {
             "name": "service",
-            "value": "{{replace(replace(substring(1.service;0;160);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.service;0;160);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "message",
-            "value": "{{replace(replace(substring(1.message;0;1000);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.message;0;1000);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "company",
-            "value": "{{replace(replace(substring(1.business;0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.business;0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "consent",
-            "value": "{{replace(replace(substring(lower(toString(1.consent));0;5);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(lower(toString(1.consent));0;5);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "consent_text",
-            "value": "{{replace(replace(substring(1.consent_text;0;400);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.consent_text;0;400);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "campaign",
-            "value": "{{replace(replace(substring(1.campaign;0;80);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.campaign;0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
             "name": "honeypot",
@@ -94,7 +94,7 @@
           },
           {
             "name": "token",
-            "value": "{{replace(replace(substring(1.turnstile_token;0;2048);/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g;space);/\\x22/g;')}}"
+            "value": "{{replace(replace(substring(1.turnstile_token;0;2048);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           }
         ]
       },
@@ -158,7 +158,10 @@
       "id": 5,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
         "serializeUrl": false,
@@ -180,11 +183,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -205,7 +204,10 @@
           "id": 26,
           "module": "http:ActionSendData",
           "version": 3,
-          "parameters": {},
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
           "mapper": {
             "url": "{{2.error_alert_url}}",
             "serializeUrl": false,
@@ -213,17 +215,14 @@
             "headers": [],
             "qs": [],
             "parseResponse": true,
-            "authUser": "",
-            "authPass": "",
-            "timeout": "10",
             "shareCookies": false,
-            "ca": "",
             "rejectUnauthorized": true,
             "followRedirect": true,
             "useQuerystring": false,
             "gzip": true,
             "useMtls": false,
             "followAllRedirects": false,
+            "timeout": 10,
             "bodyType": "raw",
             "contentType": "application/json",
             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"find_active_client\",\"detail\":\"find_active_client failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -259,7 +258,10 @@
       "id": 6,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
         "serializeUrl": false,
@@ -267,17 +269,14 @@
         "headers": [],
         "qs": [],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "10",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
         "gzip": true,
         "useMtls": false,
         "followAllRedirects": false,
+        "timeout": 10,
         "bodyType": "raw",
         "contentType": "application/json",
         "data": "{\"secret\":\"{{ifempty(5.data.records[1].fields.turnstile_secret;2.turnstile_secret)}}\",\"response\":\"{{3.token}}\"}"
@@ -306,7 +305,10 @@
           "id": 28,
           "module": "http:ActionSendData",
           "version": 3,
-          "parameters": {},
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
           "mapper": {
             "url": "{{2.error_alert_url}}",
             "serializeUrl": false,
@@ -314,17 +316,14 @@
             "headers": [],
             "qs": [],
             "parseResponse": true,
-            "authUser": "",
-            "authPass": "",
-            "timeout": "10",
             "shareCookies": false,
-            "ca": "",
             "rejectUnauthorized": true,
             "followRedirect": true,
             "useQuerystring": false,
             "gzip": true,
             "useMtls": false,
             "followAllRedirects": false,
+            "timeout": 10,
             "bodyType": "raw",
             "contentType": "application/json",
             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"verify_turnstile\",\"detail\":\"verify_turnstile failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -360,7 +359,10 @@
       "id": 7,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
         "serializeUrl": false,
@@ -382,11 +384,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -417,7 +415,7 @@
               "b": "true"
             },
             {
-              "a": ",{{replace(lower(5.data.records[1].fields.form_hosts);/\\s/g;emptystring)}},",
+              "a": ",{{replace(lower(5.data.records[1].fields.form_hosts);\"/\\s/g\";emptystring)}},",
               "o": "text:contain",
               "b": ",{{lower(6.data.hostname)}},"
             }
@@ -429,7 +427,10 @@
           "id": 30,
           "module": "http:ActionSendData",
           "version": 3,
-          "parameters": {},
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
           "mapper": {
             "url": "{{2.error_alert_url}}",
             "serializeUrl": false,
@@ -437,17 +438,14 @@
             "headers": [],
             "qs": [],
             "parseResponse": true,
-            "authUser": "",
-            "authPass": "",
-            "timeout": "10",
             "shareCookies": false,
-            "ca": "",
             "rejectUnauthorized": true,
             "followRedirect": true,
             "useQuerystring": false,
             "gzip": true,
             "useMtls": false,
             "followAllRedirects": false,
+            "timeout": 10,
             "bodyType": "raw",
             "contentType": "application/json",
             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"check_duplicate_10_min\",\"detail\":\"check_duplicate_10_min failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -483,7 +481,10 @@
       "id": 8,
       "module": "http:ActionSendData",
       "version": 3,
-      "parameters": {},
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
       "mapper": {
         "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
         "serializeUrl": false,
@@ -509,11 +510,7 @@
           }
         ],
         "parseResponse": true,
-        "authUser": "",
-        "authPass": "",
-        "timeout": "",
         "shareCookies": false,
-        "ca": "",
         "rejectUnauthorized": true,
         "followRedirect": true,
         "useQuerystring": false,
@@ -546,7 +543,10 @@
           "id": 32,
           "module": "http:ActionSendData",
           "version": 3,
-          "parameters": {},
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
           "mapper": {
             "url": "{{2.error_alert_url}}",
             "serializeUrl": false,
@@ -554,17 +554,14 @@
             "headers": [],
             "qs": [],
             "parseResponse": true,
-            "authUser": "",
-            "authPass": "",
-            "timeout": "10",
             "shareCookies": false,
-            "ca": "",
             "rejectUnauthorized": true,
             "followRedirect": true,
             "useQuerystring": false,
             "gzip": true,
             "useMtls": false,
             "followAllRedirects": false,
+            "timeout": 10,
             "bodyType": "raw",
             "contentType": "application/json",
             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"count_today_s_leads_daily_cap\",\"detail\":\"count_today_s_leads_daily_cap failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
@@ -616,7 +613,10 @@
               "id": 9,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "https://lookups.twilio.com/v2/PhoneNumbers/{{4.phone}}",
                 "serializeUrl": false,
@@ -629,17 +629,16 @@
                   }
                 ],
                 "parseResponse": true,
-                "authUser": "{{2.twilio_api_key}}",
-                "authPass": "{{2.twilio_api_secret}}",
-                "timeout": "10",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "timeout": 10,
+                "authUser": "{{2.twilio_api_key}}",
+                "authPass": "{{2.twilio_api_secret}}",
                 "bodyType": ""
               },
               "metadata": {
@@ -705,7 +704,10 @@
                       "id": 13,
                       "module": "http:ActionSendData",
                       "version": 3,
-                      "parameters": {},
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
                       "mapper": {
                         "url": "{{2.process_lead_url}}",
                         "serializeUrl": false,
@@ -713,17 +715,14 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "",
-                        "authPass": "",
-                        "timeout": "15",
                         "shareCookies": false,
-                        "ca": "",
                         "rejectUnauthorized": true,
                         "followRedirect": true,
                         "useQuerystring": false,
                         "gzip": true,
                         "useMtls": false,
                         "followAllRedirects": false,
+                        "timeout": 15,
                         "bodyType": "raw",
                         "contentType": "application/json",
                         "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"true\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
@@ -762,7 +761,10 @@
                           "id": 11,
                           "module": "http:ActionSendData",
                           "version": 3,
-                          "parameters": {},
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
                           "mapper": {
                             "url": "{{2.error_alert_url}}",
                             "serializeUrl": false,
@@ -770,17 +772,14 @@
                             "headers": [],
                             "qs": [],
                             "parseResponse": true,
-                            "authUser": "",
-                            "authPass": "",
-                            "timeout": "10",
                             "shareCookies": false,
-                            "ca": "",
                             "rejectUnauthorized": true,
                             "followRedirect": true,
                             "useQuerystring": false,
                             "gzip": true,
                             "useMtls": false,
                             "followAllRedirects": false,
+                            "timeout": 10,
                             "bodyType": "raw",
                             "contentType": "application/json",
                             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
@@ -820,7 +819,10 @@
                       "id": 16,
                       "module": "http:ActionSendData",
                       "version": 3,
-                      "parameters": {},
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
                       "mapper": {
                         "url": "{{2.process_lead_url}}",
                         "serializeUrl": false,
@@ -828,17 +830,14 @@
                         "headers": [],
                         "qs": [],
                         "parseResponse": true,
-                        "authUser": "",
-                        "authPass": "",
-                        "timeout": "15",
                         "shareCookies": false,
-                        "ca": "",
                         "rejectUnauthorized": true,
                         "followRedirect": true,
                         "useQuerystring": false,
                         "gzip": true,
                         "useMtls": false,
                         "followAllRedirects": false,
+                        "timeout": 15,
                         "bodyType": "raw",
                         "contentType": "application/json",
                         "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
@@ -881,7 +880,10 @@
                           "id": 14,
                           "module": "http:ActionSendData",
                           "version": 3,
-                          "parameters": {},
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
                           "mapper": {
                             "url": "{{2.error_alert_url}}",
                             "serializeUrl": false,
@@ -889,17 +891,14 @@
                             "headers": [],
                             "qs": [],
                             "parseResponse": true,
-                            "authUser": "",
-                            "authPass": "",
-                            "timeout": "10",
                             "shareCookies": false,
-                            "ca": "",
                             "rejectUnauthorized": true,
                             "followRedirect": true,
                             "useQuerystring": false,
                             "gzip": true,
                             "useMtls": false,
                             "followAllRedirects": false,
+                            "timeout": 10,
                             "bodyType": "raw",
                             "contentType": "application/json",
                             "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
@@ -943,7 +942,10 @@
               "id": 20,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "{{2.process_lead_url}}",
                 "serializeUrl": false,
@@ -951,17 +953,14 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "15",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "timeout": 15,
                 "bodyType": "raw",
                 "contentType": "application/json",
                 "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
@@ -995,7 +994,10 @@
                   "id": 18,
                   "module": "http:ActionSendData",
                   "version": 3,
-                  "parameters": {},
+                  "parameters": {
+                    "handleErrors": true,
+                    "useNewZLibDeCompress": true
+                  },
                   "mapper": {
                     "url": "{{2.error_alert_url}}",
                     "serializeUrl": false,
@@ -1003,17 +1005,14 @@
                     "headers": [],
                     "qs": [],
                     "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
                     "shareCookies": false,
-                    "ca": "",
                     "rejectUnauthorized": true,
                     "followRedirect": true,
                     "useQuerystring": false,
                     "gzip": true,
                     "useMtls": false,
                     "followAllRedirects": false,
+                    "timeout": 10,
                     "bodyType": "raw",
                     "contentType": "application/json",
                     "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
@@ -1053,7 +1052,10 @@
               "id": 21,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "{{2.error_alert_url}}",
                 "serializeUrl": false,
@@ -1061,17 +1063,14 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "10",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "timeout": 10,
                 "bodyType": "raw",
                 "contentType": "application/json",
                 "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"daily_cap_reached\",\"detail\":\"Client hit its daily lead cap; this lead got email only (no SMS) - check for a spam flood, or raise daily_cap in Clients\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
@@ -1115,7 +1114,10 @@
               "id": 24,
               "module": "http:ActionSendData",
               "version": 3,
-              "parameters": {},
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
               "mapper": {
                 "url": "{{2.process_lead_url}}",
                 "serializeUrl": false,
@@ -1123,17 +1125,14 @@
                 "headers": [],
                 "qs": [],
                 "parseResponse": true,
-                "authUser": "",
-                "authPass": "",
-                "timeout": "15",
                 "shareCookies": false,
-                "ca": "",
                 "rejectUnauthorized": true,
                 "followRedirect": true,
                 "useQuerystring": false,
                 "gzip": true,
                 "useMtls": false,
                 "followAllRedirects": false,
+                "timeout": 15,
                 "bodyType": "raw",
                 "contentType": "application/json",
                 "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"website\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
@@ -1150,7 +1149,10 @@
                   "id": 22,
                   "module": "http:ActionSendData",
                   "version": 3,
-                  "parameters": {},
+                  "parameters": {
+                    "handleErrors": true,
+                    "useNewZLibDeCompress": true
+                  },
                   "mapper": {
                     "url": "{{2.error_alert_url}}",
                     "serializeUrl": false,
@@ -1158,17 +1160,14 @@
                     "headers": [],
                     "qs": [],
                     "parseResponse": true,
-                    "authUser": "",
-                    "authPass": "",
-                    "timeout": "10",
                     "shareCookies": false,
-                    "ca": "",
                     "rejectUnauthorized": true,
                     "followRedirect": true,
                     "useQuerystring": false,
                     "gzip": true,
                     "useMtls": false,
                     "followAllRedirects": false,
+                    "timeout": 10,
                     "bodyType": "raw",
                     "contentType": "application/json",
                     "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S1\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
