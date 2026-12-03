@@ -302,7 +302,7 @@
                 "qs": [
                   {
                     "name": "filterByFormula",
-                    "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)"
+                    "value": "AND({phone}='{{3.from}}',{twilio_from}='{{3.to}}',{source}='missed_call',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)"
                   },
                   {
                     "name": "fields[]",

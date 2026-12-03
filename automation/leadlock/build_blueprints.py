@@ -872,9 +872,11 @@ def missed_call():
                           [cond(m("3.status"), "exist"), cond(m("3.status"), "text:notpattern", missed_re)],
                           [no_client])
     biz = m(S(cut(f"ifempty({cf('business_name')};\"our team\")", 80)))
+    # Only an earlier missed-call text counts: a caller who filled in the form today and then
+    # calls still gets the text-back, and the contractor still gets the MISSED CALL alert.
     recent = b.airtable("Already texted this caller today?", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to")
-                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
+                           + "',{source}='missed_call',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
         "fields[]": "phone", "maxRecords": "1"},
         filter=filt("Nobody answered", [has_client, cond(m("3.status"), "text:pattern", missed_re)]))
     R = recent["id"]
