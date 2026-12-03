@@ -289,9 +289,9 @@ class Blueprint:
                 # dlq: "Allow storing of incomplete executions", needed by the Break retries.
                 "scenario": {"roundtrips": 1, "maxErrors": 10, "autoCommit": True,
                              "autoCommitTriggerLast": True, "sequential": sequential,
-                             # Turn "Data is confidential" on in scenario settings after go-live
-                             # testing; it hides lead data from execution logs.
-                             "confidential": False, "dataloss": False, "dlq": True,
+                             # "Data is confidential": Make keeps no lead data or secrets in
+                             # execution logs (on since go-live, step 6.3).
+                             "confidential": True, "dataloss": False, "dlq": True,
                              "freshVariables": False},
                 "designer": {"orphans": []},
             },
