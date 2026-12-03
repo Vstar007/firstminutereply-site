@@ -37,6 +37,7 @@ KEYS = {
     "resend": ("Resend API key 'LeadLock Make' (Sending access, firstminutereply.com)", "1.5"),
     # SendGrid was replaced by Resend at step 1.5; remove its old entry with: delete sendgrid
     "internal_key": ("fmr_config internal_key", "2.3"),
+    "make_api_token": ("Make API token 'LeadLock deploy' (scenarios + webhooks only)", "3.2"),
     "twilio_inbound_token": ("fmr_config twilio_inbound_token", "2.3"),
 }
 NO_ROTATION = {"twilio_account_sid"}  # an ID, not a secret
