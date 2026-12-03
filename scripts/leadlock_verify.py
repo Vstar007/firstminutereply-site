@@ -1,4 +1,4 @@
-"""Verification checks for the gated LeadLock setup (automation/leadlock/SETUP.md).
+﻿"""Verification checks for the gated LeadLock setup (automation/leadlock/SETUP.md).
 
 Each check prints PASS or FAIL and exits non-zero on FAIL. Standard library only.
 Keys come from this PowerShell window ($env:...) or, if not set there, from Windows Credential
@@ -18,6 +18,7 @@ Manager (saved with scripts/leadlock_secrets.py). Keys are never printed.
   s3                        3.2  S3 answers a test lead and logs it
   lead --email/--phone      4.x/6.1  show a lead's status, reply speed and notes
   old-webhook               6.2  the old public Make webhook no longer accepts data
+  cleanweek [--start DATE]  6.4  per day: did the 8:00 S11 health check pass (read-only)
 
 Environment variables per check are listed in SETUP.md next to each step.
 """
@@ -473,6 +474,81 @@ def old_webhook(a):
          else f"old webhook still answers (HTTP {status}: {str(body)[:80]}). Delete the old scenario and its webhook in Make")
 
 
+def cleanweek(a):
+    """6.4: read-only. One line per day of the clean week: did the 8:00 S11 health check pass?
+
+    A day passes when S11 finished successfully that day and sent no "LeadLock daily check"
+    problem text (S11 texts the owner only when there were errors or the test lead failed).
+    Errors logged that day are listed so they can be explained. Changes nothing anywhere.
+    """
+    import datetime as dt
+    tz = dt.timezone(dt.timedelta(hours=-7), "MST")   # Colorado, standard time (Dec 4-10)
+    start = dt.date.fromisoformat(a.start)
+    days = [start + dt.timedelta(days=i) for i in range(7)]
+    today = dt.datetime.now(tz).date()
+    os.environ.setdefault("AIRTABLE_BASE_ID", "appqkBtpYqW4UJtjp")
+
+    try:
+        import keyring
+        mtok = keyring.get_password("LeadLock", "make_api_token")
+    except Exception:
+        mtok = None
+    if not mtok:
+        sys.exit("FAIL: no Make API token saved (python scripts/leadlock_secrets.py set make_api_token)")
+    st, logs = call("https://us2.make.com/api/v2/scenarios/7294345/logs?pg[limit]=50",
+                    headers={"Authorization": f"Token {mtok}", "User-Agent": "leadlock-verify/1.0"})
+    if st != 200:
+        sys.exit(f"FAIL: Make returned {st}")
+    runs = {}
+    for x in logs.get("scenarioLogs", []):
+        if x.get("eventType") != "EXECUTION_END":
+            continue
+        t = dt.datetime.fromisoformat(x["timestamp"].replace("Z", "+00:00")).astimezone(tz)
+        runs.setdefault(t.date(), []).append(x.get("status"))
+
+    sid, key, secret = need("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET")
+    hdr = {"Authorization": "Basic " + base64.b64encode(f"{key}:{secret}".encode()).decode()}
+    st, msgs = call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json?"
+                    + urllib.parse.urlencode({"From": "+17193012546", "PageSize": "200",
+                                              "DateSent>": start.isoformat()}), headers=hdr)
+    if st != 200:
+        sys.exit(f"FAIL: Twilio returned {st}")
+    problem = {}
+    for msg in msgs.get("messages", []):
+        if msg["body"].startswith("LeadLock daily check"):
+            sent = dt.datetime.strptime(msg["date_created"], "%a, %d %b %Y %H:%M:%S %z").astimezone(tz)
+            problem.setdefault(sent.date(), msg["body"][:120])
+
+    since = dt.datetime.combine(start, dt.time(0, tzinfo=tz)).astimezone(dt.timezone.utc)
+    st, errs = airtable_get("Errors", {"filterByFormula": f"IS_AFTER(CREATED_TIME(),'{since:%Y-%m-%dT%H:%M:%S.000Z}')",
+                                       "pageSize": "100"})
+    if st != 200:
+        sys.exit(f"FAIL: Airtable returned {st}")
+    err_by_day = {}
+    for e in errs.get("records", []):
+        t = dt.datetime.fromisoformat(e["createdTime"].replace("Z", "+00:00")).astimezone(tz)
+        f = e["fields"]
+        err_by_day.setdefault(t.date(), []).append(f"{f.get('scenario', '?')}/{f.get('step', '?')}")
+
+    passed = 0
+    for d in days:
+        ok_run = 1 in runs.get(d, [])
+        if d > today or (d == today and not runs.get(d)):
+            line = "waiting (S11 runs at 8:00)"
+        elif ok_run and d not in problem:
+            passed += 1
+            line = "PASS"
+        elif not runs.get(d):
+            line = "FAIL - S11 did not run"
+        else:
+            line = "FAIL - " + (problem.get(d) or "S11 run did not finish successfully")
+        extra = f"; errors logged: {', '.join(err_by_day[d])}" if d in err_by_day else ""
+        print(f"  {d:%a %b %d}: {line}{extra}")
+    print(f"{passed} of 7 days passed so far")
+    done(passed == 7, "clean week complete - step 6.4 can be recorded" if passed == 7
+         else "clean week not complete yet")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -494,6 +570,7 @@ def main():
     p = sub.add_parser("lead"); p.add_argument("--email"); p.add_argument("--phone"); p.add_argument("--source")
     p.set_defaults(fn=lead)
     sub.add_parser("old-webhook").set_defaults(fn=old_webhook)
+    p = sub.add_parser("cleanweek"); p.add_argument("--start", default="2026-12-04"); p.set_defaults(fn=cleanweek)
     a = ap.parse_args()
     a.fn(a)
 
