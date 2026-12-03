@@ -45,6 +45,17 @@ def cut(expr: str, n: int) -> str:
     return f"substring({expr};0;{n})"
 
 
+def unsign(expr: str) -> str:
+    """Drop a sign-off the AI added at the very end (e.g. ' - FirstMinuteReply').
+
+    LeadLock appends ' - <business>. Reply STOP to opt out.' itself, so an AI sign-off
+    would show the name twice. Only a spaced dash followed by plain words at the end is
+    removed; phone numbers like 301-2546 have no spaces around the dash and are kept.
+    """
+    return ("replace(" + expr
+            + r';"/\s+[\x2D–—]+\s*[A-Za-z][A-Za-z \x26\x27.,]{0,59}\s*$/";emptystring)')
+
+
 def m(expr: str) -> str:
     return "{{" + expr + "}}"
 
@@ -595,7 +606,7 @@ def process_lead():
     P = parse["id"]
     good_ai, bad_ai = ai_checks(P)
     ai_vars = b.setvars("AI messages", {
-        "sms": m(S(cut(f"{P}.sms_message", 240))),
+        "sms": m(S(unsign(cut(f"{P}.sms_message", 240)))),
         "email_subject": m(S(cut(f"{P}.email_subject", 80))),
         "email_body": m(S(cut(f"{P}.email_body", 1200))),
         "summary": m(S(cut(f"{P}.contractor_summary", 300))),
@@ -684,7 +695,7 @@ def followup():
     P = parse["id"]
     good_ai, bad_ai = ai_checks(P)
     ai_vars = b.setvars("AI follow-up", {
-        "sms": m(S(cut(f"{P}.sms_message", 220))),
+        "sms": m(S(unsign(cut(f"{P}.sms_message", 220)))),
         "email_subject": m(S(cut(f"{P}.email_subject", 80))),
         "email_body": m(S(cut(f"{P}.email_body", 800))),
     }, filter=good_ai)

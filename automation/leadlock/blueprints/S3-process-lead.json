@@ -365,7 +365,7 @@
                         "variables": [
                           {
                             "name": "sms",
-                            "value": "{{replace(replace(substring(8.sms_message;0;240);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
+                            "value": "{{replace(replace(replace(substring(8.sms_message;0;240);\"/\\s+[\\x2D–—]+\\s*[A-Za-z][A-Za-z \\x26\\x27.,]{0,59}\\s*$/\";emptystring);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
                           },
                           {
                             "name": "email_subject",
