@@ -76,9 +76,10 @@ def main():
     ap.add_argument("--scenario-id", type=int, help="update this existing scenario instead of creating one")
     ap.add_argument("--hook-id", type=int, help="reuse this webhook instead of creating a new one")
     ap.add_argument("--schedule", help='scheduling JSON, e.g. {"type":"indefinitely","interval":3600}')
+    ap.add_argument("--file", help="deploy this blueprint file instead (e.g. a one-lead test copy)")
     a = ap.parse_args()
     tok = token()
-    path = find_file(a.code)
+    path = Path(a.file) if a.file else find_file(a.code)
     bp = json.loads(path.read_text(encoding="utf-8"))
     flow = bp["flow"]
     def fill(mods):
