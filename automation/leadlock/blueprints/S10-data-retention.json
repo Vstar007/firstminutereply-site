@@ -21,7 +21,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 14,
       "module": "builtin:BasicRouter",
       "version": 1,
       "parameters": {},
@@ -37,7 +37,7 @@
         {
           "flow": [
             {
-              "id": 2,
+              "id": 4,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -87,12 +87,12 @@
               }
             },
             {
-              "id": 3,
+              "id": 5,
               "module": "builtin:BasicFeeder",
               "version": 1,
               "parameters": {},
               "mapper": {
-                "array": "{{2.data.records}}"
+                "array": "{{4.data.records}}"
               },
               "metadata": {
                 "designer": {
@@ -106,7 +106,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(2.data.records)}}",
+                      "a": "{{length(4.data.records)}}",
                       "o": "number:greater",
                       "b": "0"
                     }
@@ -115,7 +115,7 @@
               }
             },
             {
-              "id": 6,
+              "id": 8,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -123,7 +123,7 @@
                 "useNewZLibDeCompress": true
               },
               "mapper": {
-                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{3.id}}",
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{5.id}}",
                 "serializeUrl": false,
                 "method": "delete",
                 "headers": [
@@ -152,7 +152,7 @@
               },
               "onerror": [
                 {
-                  "id": 4,
+                  "id": 6,
                   "module": "http:ActionSendData",
                   "version": 3,
                   "parameters": {
@@ -187,7 +187,7 @@
                   }
                 },
                 {
-                  "id": 5,
+                  "id": 7,
                   "module": "builtin:Break",
                   "version": 1,
                   "parameters": {},
@@ -210,7 +210,7 @@
         {
           "flow": [
             {
-              "id": 7,
+              "id": 9,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -260,12 +260,12 @@
               }
             },
             {
-              "id": 8,
+              "id": 10,
               "module": "builtin:BasicFeeder",
               "version": 1,
               "parameters": {},
               "mapper": {
-                "array": "{{7.data.records}}"
+                "array": "{{9.data.records}}"
               },
               "metadata": {
                 "designer": {
@@ -279,7 +279,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(7.data.records)}}",
+                      "a": "{{length(9.data.records)}}",
                       "o": "number:greater",
                       "b": "0"
                     }
@@ -288,7 +288,7 @@
               }
             },
             {
-              "id": 11,
+              "id": 13,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -296,7 +296,7 @@
                 "useNewZLibDeCompress": true
               },
               "mapper": {
-                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Errors/{{8.id}}",
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Errors/{{10.id}}",
                 "serializeUrl": false,
                 "method": "delete",
                 "headers": [
@@ -325,7 +325,7 @@
               },
               "onerror": [
                 {
-                  "id": 9,
+                  "id": 11,
                   "module": "http:ActionSendData",
                   "version": 3,
                   "parameters": {
@@ -360,7 +360,7 @@
                   }
                 },
                 {
-                  "id": 10,
+                  "id": 12,
                   "module": "builtin:Break",
                   "version": 1,
                   "parameters": {},
@@ -373,6 +373,42 @@
                     "designer": {
                       "x": 1500,
                       "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 3,
+              "module": "datastore:DeleteAllRecords",
+              "version": 1,
+              "parameters": {
+                "datastore": null,
+                "hardDelete": false
+              },
+              "mapper": {},
+              "metadata": {
+                "designer": {
+                  "x": 600,
+                  "y": 800,
+                  "name": "Clear double-submit claims (fmr_dedupe)"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 2,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 600,
+                      "y": 1000
                     }
                   }
                 }

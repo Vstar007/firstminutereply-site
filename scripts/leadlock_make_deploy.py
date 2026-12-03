@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINTS = ROOT / "automation" / "leadlock" / "blueprints"
 API = "https://us2.make.com/api/v2"
 TEAM = 2509944
-DATASTORE = 212500          # fmr_config
+DATASTORE = 212500          # fmr_config  (read by "Load fmr_config")
+DEDUPE_STORE = 217893       # fmr_dedupe  (double-submit claims in S1/S2, cleared by S10)
 
 
 def token() -> str:
@@ -80,9 +81,15 @@ def main():
     path = find_file(a.code)
     bp = json.loads(path.read_text(encoding="utf-8"))
     flow = bp["flow"]
-    for d in flow:
-        if d["module"] == "datastore:GetRecord":
-            d["parameters"]["datastore"] = DATASTORE
+    def fill(mods):
+        for d in mods:
+            if d["module"] == "datastore:GetRecord":
+                d["parameters"]["datastore"] = DATASTORE
+            elif d["module"] in ("datastore:AddRecord", "datastore:DeleteAllRecords"):
+                d["parameters"]["datastore"] = DEDUPE_STORE
+            for r in d.get("routes", []):
+                fill(r["flow"])
+    fill(flow)
 
     hook_url = None
     if flow[0]["module"] == "gateway:CustomWebHook":

@@ -264,7 +264,7 @@ class Blueprint:
         if cfg is not None:
             walk(flow)
 
-    def build(self, flow, instant=True):
+    def build(self, flow, instant=True, sequential=False):
         self.protect(flow, retry=instant)
         place(flow, 0, 0)
         return {
@@ -277,7 +277,7 @@ class Blueprint:
                 # (default 3 is too twitchy for a 24/7 system; S11 watches for it).
                 # dlq: "Allow storing of incomplete executions", needed by the Break retries.
                 "scenario": {"roundtrips": 1, "maxErrors": 10, "autoCommit": True,
-                             "autoCommitTriggerLast": True, "sequential": False,
+                             "autoCommitTriggerLast": True, "sequential": sequential,
                              # Turn "Data is confidential" on in scenario settings after go-live
                              # testing; it hides lead data from execution logs.
                              "confidential": False, "dataloss": False, "dlq": True,
@@ -397,11 +397,21 @@ def intake(name, fb: bool):
         hosts = "," + m(r"replace(lower(" + cf("form_hosts") + r');"/\s/g";emptystring)') + ","
         dup_gate += [cond(m(f"{T}.data.success"), "text:equal", "true"),
                      cond(hosts, "text:contain", "," + m(f"lower({T}.data.hostname)") + ",")]
+    # Claim the lead in the fmr_dedupe data store before anything slow happens. "overwrite: false"
+    # makes the second identical submit (double-click, refresh) fail, and Ignore drops it quietly.
+    # The Airtable check below still catches repeats across a 10-minute bucket edge. S10 clears
+    # the claims daily. S1/S2 run sequentially, so two claims can't race.
+    claim = b.mod("datastore:AddRecord", 1, {
+        "key": m("4.dedupe_key") + "|" + m('formatDate(now;"YYYYMMDDHH")') + m('floor(formatDate(now;"m") / 10)'),
+        "overwrite": False, "data": {"at": m("now")}}, {"datastore": None},
+        label="Claim lead (stops double submits)",
+        filter=filt("Human, on an allowed website" if not fb else "Client found", dup_gate),
+        onerror=[b.ignore()])
+    flow.append(claim)
     dup = b.airtable("Check duplicate (10 min)", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({dedupe_key}='" + m("4.dedupe_key")
                            + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)",
-        "maxRecords": "1"},
-        filter=filt("Human, on an allowed website" if not fb else "Client found", dup_gate))
+        "maxRecords": "1"})
     D = dup["id"]
     cap = b.airtable("Count today's leads (daily cap)", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({client_id}='" + m("3.client_id") + "',IS_SAME(CREATED_TIME(),TODAY(),'day'))",
@@ -459,7 +469,7 @@ def intake(name, fb: bool):
     cap_alert["filter"] = over
     route_over = [cap_alert, forward("Send to S3 (over cap, email only)", m("4.phone"), "false")]
     flow.append(b.router("Cap and phone", [[lookup, after_lookup], [route_bad_phone], route_over]))
-    return b.build(flow)
+    return b.build(flow, sequential=True)   # one submission at a time, so the claim can't race
 
 
 # --------------------------------------------------------------------------- S3 process lead
@@ -1014,8 +1024,11 @@ def retention():
                             onerror=b.on_fail(CFG, "S10", f"delete_{table.lower()}"))
         return [old, it, delete]
 
+    clear_claims = b.mod("datastore:DeleteAllRecords", 1, {}, {"datastore": None, "hardDelete": False},
+                         label="Clear double-submit claims (fmr_dedupe)", onerror=[b.ignore()])
     flow = [cfg, b.router("Tables", [purge("Leads", "lead_retention_days", 548),
-                                     purge("Errors", "error_retention_days", 90)])]
+                                     purge("Errors", "error_retention_days", 90),
+                                     [clear_claims]])]
     return b.build(flow, instant=False)
 
 
