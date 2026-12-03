@@ -8,7 +8,7 @@
 // The webhook URL is public by design: S1 verifies the Turnstile token,
 // the client_id and the phone number before anything is sent or billed.
 // -----------------------------------------------------------------
-const WEBHOOK_URL = "https://hook.us2.make.com/v81x9ipidf4uemcairdjwes60tvqkc4e";
+const WEBHOOK_URL = "https://hook.us2.make.com/npwygi7go25zo7ju5asfbq3bm8f5rfc9";
 const CLIENT_ID = "firstminutereply";
 
 document.addEventListener("DOMContentLoaded", () => {
