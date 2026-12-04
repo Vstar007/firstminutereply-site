@@ -8,7 +8,7 @@ Two reviews run on their own every day:
 
 Both save a summary to `AI-Business/LeadLock reports/review-YYYY-MM-DD-morning.md` or `-night.md`.
 
-The same two reviews also run in the cloud (GitHub Actions, private repo `leadlock-monitor`), so they keep running and emailing you when the PC is off, broken or stolen. See [monitor/README.md](monitor/README.md). The cloud review covers checks 1 to 14; the full Audit and the exact live-key file scan stay on the PC.
+The same two reviews also run in the cloud (GitHub Actions, private repo `firstminutereply-monitor`), so they keep running and emailing you when the PC is off, broken or stolen. See [monitor/README.md](monitor/README.md). The cloud review covers checks 1 to 14; the full Audit and the exact live-key file scan stay on the PC.
 
 ## Always on (inside Make and Twilio, run even when the PC is off)
 

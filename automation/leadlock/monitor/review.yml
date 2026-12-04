@@ -1,5 +1,5 @@
 # LeadLock cloud review. Copy this file to .github/workflows/review.yml in the PRIVATE repo
-# "leadlock-monitor" (never into the public site repo: Actions logs on a public repo are public).
+# "firstminutereply-monitor" (never into the public site repo: Actions logs on a public repo are public).
 #
 # Runs the Morning and Night Review on GitHub's computers, so it works with the PC off, lost or stolen.
 # Read-only. Uses its own read-only monitor keys (repo Settings > Secrets and variables > Actions).

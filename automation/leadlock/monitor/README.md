@@ -3,7 +3,7 @@
 The Morning and Night Review, run by GitHub Actions instead of the PC. It keeps running and emailing you if the PC is off, broken, lost or stolen.
 
 - **What it runs:** `scripts/leadlock_cloud_review.py`. That's the same checks as `leadlock_watch.py all` plus the 15-row table from [CHECKS.md](../CHECKS.md).
-- **Where:** a **private** GitHub repo, `leadlock-monitor`, with [review.yml](review.yml) as `.github/workflows/review.yml`. Each run fetches the latest reviewed code from the public site repo, so the monitor always runs the current checks.
+- **Where:** a **private** GitHub repo, `firstminutereply-monitor`, with [review.yml](review.yml) as `.github/workflows/review.yml`. Each run fetches the latest reviewed code from the public site repo, so the monitor always runs the current checks.
 - **When:** about 8:45 AM and 9:00 PM Mountain time (one hour later in summer). The "Run workflow" button runs it on demand.
 - **Output:** an email to you ("LeadLock Morning Review: N OK, N WATCH, N BROKEN"), the subject starting with URGENT when something is BROKEN. The same report shows on the run's page in GitHub. A failed run also triggers GitHub's own failure email.
 - **Read-only:** it changes nothing in Make, Twilio, Airtable or the site.
@@ -26,7 +26,7 @@ Each monitor key is new, named "LeadLock monitor", and can only read. If the mon
 | `OWNER_EMAIL` | (your email) | Where the reviews go |
 
 ## Set it up (about 20 minutes)
-1. **Create the repo.** github.com/new: name `leadlock-monitor`, **Private**, tick "Add a README". Create it.
+1. **Create the repo.** github.com/new: name `firstminutereply-monitor`, **Private**, tick "Add a README". Create it.
 2. **Add the workflow.** In the new repo: Add file, Create new file, name it `.github/workflows/review.yml`. Paste the contents of [review.yml](review.yml). Commit. (Or ask Claude to push it once `gh auth login` is done.)
 3. **Add the 7 secrets.** Repo Settings, Secrets and variables, Actions, New repository secret, one for each row above.
 4. **Test it.** Actions tab, LeadLock review, Run workflow. Within about 3 minutes you should get the email. Tell Claude, and it will check the run.
