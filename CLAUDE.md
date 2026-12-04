@@ -9,3 +9,8 @@
 - **Ban AI Clichés & Buzzwords:** Never use words or phrases like *delve, seamless, game-changer, elevate, supercharge, unleash, effortless, cutting-edge, streamline, revolutionize, in today's fast-paced world,* or *not just X, it's Y* structures.
 - **Write Like a Real Person:** Use short, plain, direct sentences. Write the way a business owner texts or talks to another business owner—clear, concrete, and conversational.
 - **Audit Check:** Whenever `/audit` runs, flag any remaining em-dashes (`—`) or robotic AI phrasing in our frontend files as a trust gap.
+
+## Named Checks & Status Reviews
+- **Names:** Every LeadLock check has a name, listed in `automation/leadlock/CHECKS.md` (Lead Guard, Error Alarm, Health Check, Balance Alarm, Data Cleanup, Weekly Report, Spend Alarm, Ops Watch, Security Watch, First Client Watch, Clean Week, Reminders, Go-Live Gate, Spot Check, Audit).
+- **Status on request:** `/status` checks all of them; `/status <name>` checks one. Read-only.
+- **Morning and Night Review:** scheduled daily (about 8:45 AM and 9:00 PM). Each saves `AI-Business/LeadLock reports/review-YYYY-MM-DD-<morning|night>.md`.

@@ -52,7 +52,7 @@ Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email
 
 ## Daily watch (every 24 hours)
 
-`scripts/leadlock_watch.py all` is read-only. A scheduled task ("LeadLock daily watch") runs it every morning at about 8:35, after S11. It saves a report with no lead names, emails or full phone numbers to `AI-Business/LeadLock reports/`, and exits 1 on any FAIL.
+`scripts/leadlock_watch.py all` is read-only. The "LeadLock Morning Review" (about 8:45 AM) and "LeadLock Night Review" (about 9:00 PM) scheduled tasks run it twice a day, after S11. Every check has a name: see [CHECKS.md](CHECKS.md), and ask for any with `/status <name>`. It saves a report with no lead names, emails or full phone numbers to `AI-Business/LeadLock reports/`, and exits 1 on any FAIL.
 
 - **`ops`: is everything automated, running without errors, and doing its job?**
   - Every Make scenario is on and valid, with nothing queued and its schedule on time.
