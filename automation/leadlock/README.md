@@ -90,6 +90,9 @@ Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email
     - texts go only to consented leads, owners and the test number;
     - nobody is texted again after STOP.
   - SPF and DMARC are in place.
+- **Capacity.** One Make Core plan (10,000 operations a month) serves every client. The forecast is about 30 operations per lead plus about 1,700 a month of fixed background runs. `ops` warns at 70% and fails at 90%. It also warns when a client reaches 80% of its included leads (Founding 75, Standard 100, Multi-location 300).
+- **`golive --client ID`** is the gate before a client's first real lead; see SETUP Phase 7 step 7.
+- **S11 Twilio balance alarm.** Each morning, S11 also reads the Twilio balance and emails you if it's under $10 or can't be read. It uses email because texts stop at $0.
 
 ## Cost and capacity
 

@@ -590,3 +590,14 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
 
    *Verify:* Meta's **Lead Ads Testing Tool** lead appears with `source: facebook_ad`.
 6. **Tell them how it works:** the reply codes (`1` booked, `2` no answer, `3` not a fit), and that the Twilio number is their business line for missed-call text-back.
+7. **Go-live gate (required before their first real lead and before billing starts).** Run
+   `python scripts/leadlock_watch.py golive --client <their client_id>`. It must print PASS:
+   - settings complete;
+   - number on the account and routed to S5/S7 with the token;
+   - their texting registration (A2P) VERIFIED;
+   - Twilio balance at least $20;
+   - S4 back to hourly;
+   - Make capacity under 90% with them added.
+
+   Then tick its manual checklist: Airtable Team plan, Twilio auto-recharge, Anthropic auto-reload, signed agreement, consent wording on their form, one test lead from their form. Until A2P is approved, run them email-only and don't bill them as live.
+   Clients never get access to Airtable: they see each lead in their instant alert and get the Monday report.

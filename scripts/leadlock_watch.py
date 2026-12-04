@@ -15,7 +15,9 @@
              - per client: required settings present, each lead linked only to its own client,
                texts only to consented leads / owners, nobody texted after opting out
              - email domain has SPF and DMARC
-  all        both (one shared set of reads; about 4 Airtable calls)
+  all        both (one shared set of reads; about 5 Airtable calls)
+  golive --client ID   run before a client's first real lead: settings, number routing, A2P,
+             balance >= $20, S4 hourly, Make capacity, plus a manual checklist. FAIL = not yet
 
 Prints PASS / WARN / FAIL lines, saves a report with no lead names, emails or full phone numbers
 to AI-Business/LeadLock reports/, and exits 1 if anything FAILs. Changes nothing anywhere.
@@ -49,6 +51,8 @@ SITE = "https://www.firstminutereply.com"
 DOMAIN = "firstminutereply.com"
 TEST_PHONES = {"+17198889873"}          # Google Voice test number (allowed recipient)
 INTERNAL = {"firstminutereply", "leadlock-health"}
+MAKE_OPS_LIMIT = 10_000      # Make Core monthly operations (update if the plan changes)
+LEAD_CAP = 100               # leads/month included per client (Standard 100, Founding 75); see 12 - Pricing
 
 # scenario id -> (short name, local blueprint file, max hours between scheduled runs or None)
 SCENARIOS = {
@@ -118,6 +122,29 @@ def scenarios():
 def scenario_logs(sid):
     st, d = make(f"/scenarios/{sid}/logs?pg[limit]=50")
     return d.get("scenarioLogs", []) if st == 200 else None
+
+
+def ops_last_30_days():
+    """Make operations used per scenario in the last 30 days and last 7 days, from run history."""
+    since30, since7 = NOW - dt.timedelta(days=30), NOW - dt.timedelta(days=7)
+    t30 = t7 = 0
+    for sid in SCENARIOS:
+        offset = 0
+        while True:
+            st, d = make(f"/scenarios/{sid}/logs?pg[limit]=50&pg[offset]={offset}")
+            if st != 200:
+                return None
+            page = d.get("scenarioLogs", [])
+            for x in page:
+                t = ts(x.get("timestamp"))
+                if x.get("eventType") == "EXECUTION_END" and t and t >= since30:
+                    t30 += x.get("operations", 0) or 0
+                    if t >= since7:
+                        t7 += x.get("operations", 0) or 0
+            if len(page) < 50 or (ts(page[-1].get("timestamp")) or NOW) < since30:
+                break
+            offset += 50
+    return t30, t7
 
 
 def blueprint(sid):
@@ -335,6 +362,30 @@ def ops():
     add(S, "PASS" if st == 200 else "FAIL", "Resend key", f"HTTP {st}")
     st, _ = v.call(SITE + "/")
     add(S, "PASS" if st == 200 else "FAIL", "Website up", f"HTTP {st}")
+
+    # Capacity: one Make Core plan serves every client. Running out stops ALL clients' leads.
+    used = ops_last_30_days()
+    if used is None:
+        add(S, "FAIL", "Make capacity", "could not read run history")
+    else:
+        t30, t7 = used
+        forecast = max(t30, round(t7 * 30 / 7))
+        pct = forecast * 100 // MAKE_OPS_LIMIT
+        add(S, "FAIL" if pct >= 90 else ("WARN" if pct >= 70 else "PASS"), "Make capacity (all clients share it)",
+            f"about {forecast:,} of {MAKE_OPS_LIMIT:,} operations a month ({pct}%)"
+            + (": buy more Make operations BEFORE signing another client" if pct >= 70 else ""))
+    since = (NOW - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    month = cached("leads30", lambda: airtable_all("Leads", f"IS_AFTER(CREATED_TIME(),'{since}')", ["client_id"]))
+    if month is not None:
+        counts = {}
+        for r in month:
+            cid = r["fields"].get("client_id")
+            if cid and cid not in INTERNAL and not str(cid).startswith("test-"):
+                counts[cid] = counts.get(cid, 0) + 1
+        over = {c: k for c, k in counts.items() if k >= LEAD_CAP * 0.8}
+        add(S, "WARN" if over else "PASS", f"Leads per client (plan includes {LEAD_CAP}/month)",
+            ", ".join(f"{c}: {k}" for c, k in over.items()) + " - near or over the included leads; talk to them about Multi-location"
+            if over else (", ".join(f"{c}: {k}" for c, k in counts.items()) or "no client leads yet"))
 
     active = [c["fields"] for c in cl if c["fields"].get("active") and c["fields"].get("client_id") not in INTERNAL
               and not str(c["fields"].get("client_id", "")).startswith("test-")]
@@ -619,12 +670,80 @@ def fingerprint(flow):
     return json.dumps(out, sort_keys=True)
 
 
+# --------------------------------------------------------------------------- GO-LIVE GATE
+def golive(client_id):
+    """Run before a client's first real lead. FAIL = do not switch them on yet."""
+    S = "golive"
+    print(f"\n== GO-LIVE GATE for {client_id}")
+    cl = clients() or []
+    row = next((c for c in cl if c["fields"].get("client_id") == client_id), None)
+    if not row:
+        add(S, "FAIL", "Clients row", f"no row with client_id {client_id}")
+        return
+    f = row["fields"]
+    req = ("business_name", "trade", "city", "owner_phone", "owner_email", "twilio_from", "from_email",
+           "booking_phone", "response_promise", "timezone", "form_hosts", "daily_cap", "alert_if_quiet_days")
+    miss = [k for k in req if not f.get(k)]
+    add(S, "FAIL" if miss else "PASS", "Client settings complete", ", ".join(miss) + " blank" if miss else "all set")
+    num = f.get("twilio_from", "")
+    sid, hdr = twilio_hdr()
+    st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/IncomingPhoneNumbers.json", headers=hdr)
+    mine = [n for n in d.get("incoming_phone_numbers", []) if n["phone_number"] == num] if st == 200 else []
+    add(S, "PASS" if mine else "FAIL", "Client's number is on the Twilio account", mask(num))
+    hooks = {hid: (make(f"/hooks/{hid}")[1].get("hook") or {}).get("url") for hid in (3141020, 3141150)}
+    for n_ in mine:
+        ok_sms = n_.get("sms_url", "").partition("?")[0] == hooks[3141020] and "token=" in n_.get("sms_url", "")
+        ok_voice = n_.get("voice_url", "").partition("?")[0] == hooks[3141150] and "token=" in n_.get("voice_url", "")
+        add(S, "PASS" if ok_sms and ok_voice else "FAIL", "Number routed to LeadLock (S5 texts, S7 calls, with token)",
+            "ok" if ok_sms and ok_voice else "set its messaging and voice webhooks (SETUP client step 3)")
+    st, d = v.call("https://messaging.twilio.com/v1/Services", headers=hdr)
+    approved = False
+    for svc in d.get("services", []) if st == 200 else []:
+        _, nums = v.call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/PhoneNumbers", headers=hdr)
+        if num in [x["phone_number"] for x in (nums or {}).get("phone_numbers", [])]:
+            _, comp = v.call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/Compliance/Usa2p", headers=hdr)
+            approved |= any(c.get("campaign_status") == "VERIFIED" for c in (comp or {}).get("compliance", []))
+    add(S, "PASS" if approved else "FAIL", "Client's texting registration approved (A2P)",
+        "VERIFIED" if approved else "not approved yet: run email-only, don't promise texts, don't bill as live")
+    st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Balance.json", headers=hdr)
+    bal = float(d.get("balance", 0)) if st == 200 else 0
+    add(S, "PASS" if bal >= 20 else "FAIL", "Twilio balance at least $20", f"${bal:.2f}")
+    sc = scenarios() or {}
+    s4 = (sc.get(7294401) or {}).get("scheduling", {})
+    add(S, "PASS" if s4.get("interval") == 3600 else "FAIL", "S4 follow-up back to every 60 minutes",
+        "ok" if s4.get("interval") == 3600 else f"every {int(s4.get('interval', 0)) // 3600} h: redeploy S4 with interval 3600 after the Airtable upgrade")
+    used = ops_last_30_days()
+    if used:
+        forecast = max(used[0], round(used[1] * 30 / 7)) + LEAD_CAP * 30   # ~30 Make operations per lead
+        pct = forecast * 100 // MAKE_OPS_LIMIT
+        add(S, "PASS" if pct < 90 else "FAIL", "Make capacity with this client added",
+            f"about {forecast:,} of {MAKE_OPS_LIMIT:,} operations a month ({pct}%)"
+            + ("" if pct < 90 else ": buy more Make operations first"))
+    print("\n  You must also confirm these yourself (no API can read them):")
+    for line in ("Airtable workspace is on the Team plan (Free stops at 1,000 calls / 1,000 records)",
+                 "Twilio auto-recharge is ON (Console > Billing)",
+                 "Anthropic auto-reload is ON or credit is at least $10",
+                 "The signed service agreement is on file",
+                 "Their website form shows the consent wording from 20 - Client consent kit",
+                 "One test lead from THEIR form reached the Google Voice test number and their owner alert"):
+        print("   [ ] " + line)
+
+
 # --------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["ops", "security", "all"])
+    ap.add_argument("what", choices=["ops", "security", "all", "golive"])
+    ap.add_argument("--client", help="golive: the client_id to check")
     a = ap.parse_args()
     v.os.environ.setdefault("AIRTABLE_BASE_ID", BASE_ID)
+    if a.what == "golive":
+        if not a.client:
+            sys.exit("golive needs --client <client_id>")
+        golive(a.client)
+        fails = [r for r in results if r[1] == "FAIL"]
+        print(("\nFAIL: NOT safe to go live: " + "; ".join(c for _, _, c, _ in fails)) if fails
+              else "\nPASS: safe to go live once the boxes above are ticked")
+        sys.exit(1 if fails else 0)
     if a.what in ("ops", "all"):
         ops()
     if a.what in ("security", "all"):

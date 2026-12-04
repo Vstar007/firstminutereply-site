@@ -79,9 +79,9 @@
         "useNewZLibDeCompress": true
       },
       "mapper": {
-        "url": "{{1.process_lead_url}}",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/{{1.twilio_sid}}/Balance.json",
         "serializeUrl": false,
-        "method": "post",
+        "method": "get",
         "headers": [],
         "qs": [],
         "parseResponse": true,
@@ -92,16 +92,16 @@
         "gzip": true,
         "useMtls": false,
         "followAllRedirects": false,
-        "timeout": 15,
-        "bodyType": "raw",
-        "contentType": "application/json",
-        "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"LeadLock Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
+        "timeout": 10,
+        "authUser": "{{1.twilio_api_key}}",
+        "authPass": "{{1.twilio_api_secret}}",
+        "bodyType": ""
       },
       "metadata": {
         "designer": {
           "x": 600,
           "y": 0,
-          "name": "Send test lead to S3"
+          "name": "Twilio balance"
         }
       },
       "onerror": [
@@ -125,6 +125,59 @@
     },
     {
       "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "{{1.process_lead_url}}",
+        "serializeUrl": false,
+        "method": "post",
+        "headers": [],
+        "qs": [],
+        "parseResponse": true,
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "timeout": 15,
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"LeadLock Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Send test lead to S3"
+        }
+      },
+      "onerror": [
+        {
+          "id": 6,
+          "module": "builtin:Resume",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "statusCode": "0",
+            "data": ""
+          },
+          "metadata": {
+            "designer": {
+              "x": 900,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
       "module": "util:FunctionSleep",
       "version": 1,
       "parameters": {},
@@ -133,14 +186,14 @@
       },
       "metadata": {
         "designer": {
-          "x": 900,
+          "x": 1200,
           "y": 0,
           "name": "Wait 90s for S3"
         }
       }
     },
     {
-      "id": 6,
+      "id": 8,
       "module": "http:ActionSendData",
       "version": 3,
       "parameters": {
@@ -179,14 +232,14 @@
       },
       "metadata": {
         "designer": {
-          "x": 1200,
+          "x": 1500,
           "y": 0,
           "name": "Did the test lead arrive?"
         }
       }
     },
     {
-      "id": 7,
+      "id": 9,
       "module": "util:SetVariables",
       "version": 1,
       "parameters": {},
@@ -198,27 +251,27 @@
           },
           {
             "name": "test_lead",
-            "value": "{{if(length(6.data.records) > 0; \"passed\"; \"FAILED\")}}"
+            "value": "{{if(length(8.data.records) > 0; \"passed\"; \"FAILED\")}}"
           }
         ]
       },
       "metadata": {
         "designer": {
-          "x": 1500,
+          "x": 1800,
           "y": 0,
           "name": "Health status"
         }
       }
     },
     {
-      "id": 19,
+      "id": 23,
       "module": "builtin:BasicRouter",
       "version": 1,
       "parameters": {},
       "mapper": null,
       "metadata": {
         "designer": {
-          "x": 1800,
+          "x": 2100,
           "y": 0,
           "name": "Report"
         }
@@ -227,7 +280,7 @@
         {
           "flow": [
             {
-              "id": 9,
+              "id": 11,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -255,25 +308,25 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"LeadLock daily check: test lead {{7.test_lead}}\",\"text\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\",\"html\":\"LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}"
+                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"LeadLock daily check: test lead {{9.test_lead}}\",\"text\":\"LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\",\"html\":\"LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}"
               },
               "metadata": {
                 "designer": {
-                  "x": 2100,
+                  "x": 2400,
                   "y": 0,
                   "name": "Email daily report"
                 }
               },
               "onerror": [
                 {
-                  "id": 8,
+                  "id": 10,
                   "module": "builtin:Ignore",
                   "version": 1,
                   "parameters": {},
                   "mapper": null,
                   "metadata": {
                     "designer": {
-                      "x": 2100,
+                      "x": 2400,
                       "y": 200
                     }
                   }
@@ -285,7 +338,7 @@
         {
           "flow": [
             {
-              "id": 11,
+              "id": 13,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -320,13 +373,13 @@
                   },
                   {
                     "key": "Body",
-                    "value": "LeadLock daily check: {{7.errors}} error(s) in the last 24h; test lead {{7.test_lead}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors."
+                    "value": "LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors."
                   }
                 ]
               },
               "metadata": {
                 "designer": {
-                  "x": 2100,
+                  "x": 2400,
                   "y": 400,
                   "name": "Text owner about problems"
                 }
@@ -336,14 +389,14 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{7.errors}}",
+                      "a": "{{9.errors}}",
                       "o": "number:greater",
                       "b": "0"
                     }
                   ],
                   [
                     {
-                      "a": "{{7.test_lead}}",
+                      "a": "{{9.test_lead}}",
                       "o": "text:notequal",
                       "b": "passed"
                     }
@@ -352,14 +405,14 @@
               },
               "onerror": [
                 {
-                  "id": 10,
+                  "id": 12,
                   "module": "builtin:Ignore",
                   "version": 1,
                   "parameters": {},
                   "mapper": null,
                   "metadata": {
                     "designer": {
-                      "x": 2100,
+                      "x": 2400,
                       "y": 600
                     }
                   }
@@ -371,7 +424,7 @@
         {
           "flow": [
             {
-              "id": 13,
+              "id": 15,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -379,7 +432,84 @@
                 "useNewZLibDeCompress": true
               },
               "mapper": {
-                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{6.data.records[1].id}}",
+                "url": "https://api.resend.com/emails",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [
+                  {
+                    "name": "Authorization",
+                    "value": "Bearer {{1.resend_key}}"
+                  }
+                ],
+                "qs": [],
+                "parseResponse": true,
+                "shareCookies": false,
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"URGENT: LeadLock Twilio balance is low\",\"text\":\"LeadLock URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\",\"html\":\"LeadLock URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2400,
+                  "y": 800,
+                  "name": "Email: Twilio balance low"
+                }
+              },
+              "filter": {
+                "name": "Balance under $10 or unreadable",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.statusCode}}",
+                      "o": "number:notequal",
+                      "b": "200"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{3.data.balance}}",
+                      "o": "number:less",
+                      "b": "10"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 14,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2400,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 17,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "https://api.airtable.com/v0/{{1.airtable_base_id}}/Leads/{{8.data.records[1].id}}",
                 "serializeUrl": false,
                 "method": "delete",
                 "headers": [
@@ -401,8 +531,8 @@
               },
               "metadata": {
                 "designer": {
-                  "x": 2100,
-                  "y": 800,
+                  "x": 2400,
+                  "y": 1200,
                   "name": "Delete the test lead"
                 }
               },
@@ -411,7 +541,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(6.data.records)}}",
+                      "a": "{{length(8.data.records)}}",
                       "o": "number:greater",
                       "b": "0"
                     }
@@ -420,15 +550,15 @@
               },
               "onerror": [
                 {
-                  "id": 12,
+                  "id": 16,
                   "module": "builtin:Ignore",
                   "version": 1,
                   "parameters": {},
                   "mapper": null,
                   "metadata": {
                     "designer": {
-                      "x": 2100,
-                      "y": 1000
+                      "x": 2400,
+                      "y": 1400
                     }
                   }
                 }
@@ -439,7 +569,7 @@
         {
           "flow": [
             {
-              "id": 14,
+              "id": 18,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -478,24 +608,24 @@
               },
               "metadata": {
                 "designer": {
-                  "x": 2100,
-                  "y": 1200,
+                  "x": 2400,
+                  "y": 1600,
                   "name": "Clients with a quiet-alert"
                 }
               }
             },
             {
-              "id": 15,
+              "id": 19,
               "module": "builtin:BasicFeeder",
               "version": 1,
               "parameters": {},
               "mapper": {
-                "array": "{{14.data.records}}"
+                "array": "{{18.data.records}}"
               },
               "metadata": {
                 "designer": {
-                  "x": 2400,
-                  "y": 1200,
+                  "x": 2700,
+                  "y": 1600,
                   "name": "Each watched client"
                 }
               },
@@ -504,7 +634,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(14.data.records)}}",
+                      "a": "{{length(18.data.records)}}",
                       "o": "number:greater",
                       "b": "0"
                     }
@@ -513,7 +643,7 @@
               }
             },
             {
-              "id": 16,
+              "id": 20,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -533,7 +663,7 @@
                 "qs": [
                   {
                     "name": "filterByFormula",
-                    "value": "AND({client_id}='{{15.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<{{15.fields.alert_if_quiet_days}})"
+                    "value": "AND({client_id}='{{19.fields.client_id}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'days')<{{19.fields.alert_if_quiet_days}})"
                   },
                   {
                     "name": "fields[]",
@@ -556,14 +686,14 @@
               },
               "metadata": {
                 "designer": {
-                  "x": 2700,
-                  "y": 1200,
+                  "x": 3000,
+                  "y": 1600,
                   "name": "Any leads recently?"
                 }
               }
             },
             {
-              "id": 18,
+              "id": 22,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -598,14 +728,14 @@
                   },
                   {
                     "key": "Body",
-                    "value": "LeadLock: no leads for {{15.fields.business_name}} in {{15.fields.alert_if_quiet_days}} days. Check their website form and Facebook connection."
+                    "value": "LeadLock: no leads for {{19.fields.business_name}} in {{19.fields.alert_if_quiet_days}} days. Check their website form and Facebook connection."
                   }
                 ]
               },
               "metadata": {
                 "designer": {
-                  "x": 3000,
-                  "y": 1200,
+                  "x": 3300,
+                  "y": 1600,
                   "name": "Text owner: client gone quiet"
                 }
               },
@@ -614,7 +744,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(16.data.records)}}",
+                      "a": "{{length(20.data.records)}}",
                       "o": "number:equal",
                       "b": "0"
                     }
@@ -623,15 +753,15 @@
               },
               "onerror": [
                 {
-                  "id": 17,
+                  "id": 21,
                   "module": "builtin:Ignore",
                   "version": 1,
                   "parameters": {},
                   "mapper": null,
                   "metadata": {
                     "designer": {
-                      "x": 3000,
-                      "y": 1400
+                      "x": 3300,
+                      "y": 1800
                     }
                   }
                 }

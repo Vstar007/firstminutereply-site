@@ -1080,6 +1080,11 @@ def health_check():
         "filterByFormula": "DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24",
         "fields[]": "step", "pageSize": "100"})
     E = errs["id"]
+    # One prepaid Twilio balance serves every client: at $0 ALL texts and calls stop.
+    bal = b.http("Twilio balance", "https://api.twilio.com/2010-04-01/Accounts/" + m(f"{CFG}.twilio_sid")
+                 + "/Balance.json", "get", basic=twilio_auth(CFG), timeout="10")
+    bal["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
+    Bal = bal["id"]
     probe = b.http("Send test lead to S3", m(f"{CFG}.process_lead_url"), "post", timeout="15",
                    json_body='{"auth":"' + m(f"{CFG}.internal_key") + '","client_record_id":"'
                    + m(f"{CFG}.health_client_record_id") + '","client_id":"leadlock-health",'
@@ -1100,7 +1105,8 @@ def health_check():
     })
     V = status["id"]
     text = ("LeadLock daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
-            + m(f"{V}.test_lead") + ". If the test lead failed, open Make and check S1-S6 are ON and "
+            + m(f"{V}.test_lead") + "; Twilio balance $" + m(f"ifempty({Bal}.data.balance;\"unknown\")")
+            + ". If the test lead failed, open Make and check S1-S6 are ON and "
             "the scenario history for errors.")
     report = b.resend("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
                         from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
@@ -1113,6 +1119,16 @@ def health_check():
     sms = b.twilio("Text owner about problems", CFG, "Messages",
                    {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
                    filter=problem, onerror=[b.ignore()])
+    low_text = ("LeadLock URGENT: Twilio balance is $" + m(f"ifempty({Bal}.data.balance;\"unknown\")")
+                + ". At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: "
+                "Twilio Console > Billing.")
+    low_balance = b.resend("Email: Twilio balance low", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+                           from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
+                           reply_to=m(f"{CFG}.owner_email"), subject="URGENT: LeadLock Twilio balance is low",
+                           text=low_text, html=low_text, onerror=[b.ignore()],
+                           filter=filt("Balance under $10 or unreadable",
+                                       [cond(m(f"{Bal}.statusCode"), "number:notequal", "200")],
+                                       [cond(m(f"{Bal}.data.balance"), "number:less", "10")]))
     cleanup = b.airtable("Delete the test lead", "delete", "/Leads/" + m(f"{F}.data.records[1].id"), CFG,
                          filter=filt("Test lead exists", [cond(m(f"length({F}.data.records)"), "number:greater", "0")]),
                          onerror=[b.ignore()])
@@ -1134,8 +1150,8 @@ def health_check():
                                   + " days. Check their website form and Facebook connection."},
                          filter=filt("No recent leads", [cond(m(f"length({Rq}.data.records)"), "number:equal", "0")]),
                          onerror=[b.ignore()])
-    flow = [cfg, errs, probe, wait, found, status,
-            b.router("Report", [[report], [sms], [cleanup], [quiet_clients, it, recent, quiet_sms]])]
+    flow = [cfg, errs, bal, probe, wait, found, status,
+            b.router("Report", [[report], [sms], [low_balance], [cleanup], [quiet_clients, it, recent, quiet_sms]])]
     return b.build(flow, instant=False)
 
 
