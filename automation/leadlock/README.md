@@ -50,6 +50,47 @@ Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email
 - **No silent failures.** A failed text or email is retried 3 times, 15 minutes apart (incomplete executions), and S6 alerts you. S11 runs an end-to-end test every morning.
 - **Compliance.** SMS goes only to leads who ticked consent; the consent wording and time are stored per lead. Every SMS ends with "Reply STOP to opt out." STOP replies mark the lead `Opted Out`, and Twilio blocks further texts.
 
+## Daily watch (every 24 hours)
+
+`scripts/leadlock_watch.py all` is read-only. A scheduled task ("LeadLock daily watch") runs it every morning at about 8:35, after S11. It saves a report with no lead names, emails or full phone numbers to `AI-Business/LeadLock reports/`, and exits 1 on any FAIL.
+
+- **`ops`: is everything automated, running without errors, and doing its job?**
+  - Every Make scenario is on and valid, with nothing queued and its schedule on time.
+  - No failed runs in 24 h that haven't been followed by a successful run.
+  - Today's S11 test lead went through S3 end to end.
+  - Real leads from the last 72 h:
+    - every lead was answered;
+    - answer speed is under 60 s;
+    - Claude wrote the reply, not the fallback template;
+    - consented leads got their first text;
+    - no 24 h follow-up was missed;
+    - no texts failed or went undelivered.
+  - No Errors rows.
+  - Twilio balance, texting registration (A2P), Anthropic and Resend keys, and the website are all OK.
+- **`security`: is anything exposed or misconfigured, especially as clients are added?**
+  - Website:
+    - private paths return 404;
+    - HTTP redirects to HTTPS;
+    - the certificate has days left;
+    - the form has the consent checkbox and Turnstile.
+  - No live key appears in the repo, on the site, or in any text file in AI-Business.
+  - Resend key is sending-only, and the Airtable token reaches one base only.
+  - Make:
+    - only the expected webhooks exist;
+    - every scenario has "Data is confidential" on;
+    - every deployed scenario matches the reviewed blueprint (catches edits made directly in Make).
+  - Twilio:
+    - numbers point only at the S5 and S7 hooks, with the token;
+    - outbound calls go only to the US and Canada;
+    - the $20/day alarm is present.
+  - Per client:
+    - all required settings are present;
+    - each lead is linked to exactly one client, with that client's own number and name;
+    - no leads are processed for switched-off clients;
+    - texts go only to consented leads, owners and the test number;
+    - nobody is texted again after STOP.
+  - SPF and DMARC are in place.
+
 ## Cost and capacity
 
 | Item | Estimate |
