@@ -1,0 +1,1142 @@
+{
+  "name": "LeadLock S2 FB - firstminutereply (Facebook Page leads)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "facebook-lead-ads:NewLeadMultiple",
+      "version": 2,
+      "parameters": {
+        "__IMTHOOK__": null
+      },
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "Facebook lead (firstminutereply)"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "datastore:GetRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "main",
+        "returnWrapped": false
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "Load fmr_config"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "client_id",
+            "value": "firstminutereply"
+          },
+          {
+            "name": "name",
+            "value": "{{replace(replace(substring(trim(first(1.data.full_name));0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
+          },
+          {
+            "name": "email",
+            "value": "{{substring(replace(lower(trim(first(1.data.email)));\"/[^a-z0-9@._+-]/g\";emptystring);0;120)}}"
+          },
+          {
+            "name": "digits",
+            "value": "{{substring(replace(first(1.data.phone_number);\"/\\D/g\";emptystring);0;15)}}"
+          },
+          {
+            "name": "zip",
+            "value": ""
+          },
+          {
+            "name": "service",
+            "value": ""
+          },
+          {
+            "name": "message",
+            "value": ""
+          },
+          {
+            "name": "company",
+            "value": "{{replace(replace(substring(first(1.data.company_name);0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
+          },
+          {
+            "name": "consent",
+            "value": "{{if(length(keys(1.customDisclaimerResponses)) > 0; \"true\"; \"false\")}}"
+          },
+          {
+            "name": "consent_text",
+            "value": "I agree to receive text messages from FirstMinuteReply (InvolvingLife LLC) about my request. Msg & data rates may apply. Msg frequency varies (1-3 per inquiry). Reply STOP to opt out, HELP for help. Consent is not a condition of purchase. (Facebook Instant Form custom disclaimer)"
+          },
+          {
+            "name": "campaign",
+            "value": "{{replace(replace(substring(ifempty(1.campaignName; \"facebook_form\");0;80);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
+          },
+          {
+            "name": "honeypot",
+            "value": ""
+          },
+          {
+            "name": "token",
+            "value": ""
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "Clean input"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "phone",
+            "value": "+1{{if(length(3.digits) = 11; substring(3.digits;1;11); 3.digits)}}"
+          },
+          {
+            "name": "dedupe_key",
+            "value": "{{3.client_id}}|{{3.digits}}|{{3.email}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "Normalize phone"
+        }
+      },
+      "filter": {
+        "name": "Has email",
+        "conditions": [
+          [
+            {
+              "a": "{{3.client_id}}",
+              "o": "exist"
+            },
+            {
+              "a": "{{3.email}}",
+              "o": "exist"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Clients",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.client_id}}',{active})"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1200,
+          "y": 0,
+          "name": "Find active client"
+        }
+      },
+      "onerror": [
+        {
+          "id": 27,
+          "module": "http:ActionSendData",
+          "version": 3,
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
+          "mapper": {
+            "url": "{{2.error_alert_url}}",
+            "serializeUrl": false,
+            "method": "post",
+            "headers": [],
+            "qs": [],
+            "parseResponse": true,
+            "shareCookies": false,
+            "rejectUnauthorized": true,
+            "followRedirect": true,
+            "useQuerystring": false,
+            "gzip": true,
+            "useMtls": false,
+            "followAllRedirects": false,
+            "timeout": 10,
+            "bodyType": "raw",
+            "contentType": "application/json",
+            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2 FB\",\"step\":\"find_active_client\",\"detail\":\"find_active_client failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
+          },
+          "metadata": {
+            "designer": {
+              "x": 1200,
+              "y": 200,
+              "name": "Alert S6: find_active_client"
+            }
+          }
+        },
+        {
+          "id": 28,
+          "module": "builtin:Break",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "retry": true,
+            "count": 3,
+            "interval": 15
+          },
+          "metadata": {
+            "designer": {
+              "x": 1500,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "module": "datastore:AddRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": null
+      },
+      "mapper": {
+        "key": "{{4.dedupe_key}}|{{formatDate(now;\"YYYYMMDDHH\")}}{{floor(formatDate(now;\"m\") / 10)}}",
+        "overwrite": false,
+        "data": {
+          "at": "{{now}}"
+        }
+      },
+      "metadata": {
+        "designer": {
+          "x": 1500,
+          "y": 0,
+          "name": "Claim lead (stops double submits)"
+        }
+      },
+      "filter": {
+        "name": "Client found",
+        "conditions": [
+          [
+            {
+              "a": "{{length(5.data.records)}}",
+              "o": "number:greater",
+              "b": "0"
+            }
+          ]
+        ]
+      },
+      "onerror": [
+        {
+          "id": 6,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": null,
+          "metadata": {
+            "designer": {
+              "x": 1500,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({dedupe_key}='{{4.dedupe_key}}',DATETIME_DIFF(NOW(),CREATED_TIME(),'minutes')<10)"
+          },
+          {
+            "name": "maxRecords",
+            "value": "1"
+          }
+        ],
+        "parseResponse": true,
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 1800,
+          "y": 0,
+          "name": "Check duplicate (10 min)"
+        }
+      },
+      "onerror": [
+        {
+          "id": 29,
+          "module": "http:ActionSendData",
+          "version": 3,
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
+          "mapper": {
+            "url": "{{2.error_alert_url}}",
+            "serializeUrl": false,
+            "method": "post",
+            "headers": [],
+            "qs": [],
+            "parseResponse": true,
+            "shareCookies": false,
+            "rejectUnauthorized": true,
+            "followRedirect": true,
+            "useQuerystring": false,
+            "gzip": true,
+            "useMtls": false,
+            "followAllRedirects": false,
+            "timeout": 10,
+            "bodyType": "raw",
+            "contentType": "application/json",
+            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2 FB\",\"step\":\"check_duplicate_10_min\",\"detail\":\"check_duplicate_10_min failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
+          },
+          "metadata": {
+            "designer": {
+              "x": 1800,
+              "y": 200,
+              "name": "Alert S6: check_duplicate_10_min"
+            }
+          }
+        },
+        {
+          "id": 30,
+          "module": "builtin:Break",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "retry": true,
+            "count": 3,
+            "interval": 15
+          },
+          "metadata": {
+            "designer": {
+              "x": 2100,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {
+        "handleErrors": true,
+        "useNewZLibDeCompress": true
+      },
+      "mapper": {
+        "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
+        "serializeUrl": false,
+        "method": "get",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer {{2.airtable_token}}"
+          }
+        ],
+        "qs": [
+          {
+            "name": "filterByFormula",
+            "value": "AND({client_id}='{{3.client_id}}',IS_SAME(CREATED_TIME(),TODAY(),'day'))"
+          },
+          {
+            "name": "fields[]",
+            "value": "client_id"
+          },
+          {
+            "name": "pageSize",
+            "value": "100"
+          }
+        ],
+        "parseResponse": true,
+        "shareCookies": false,
+        "rejectUnauthorized": true,
+        "followRedirect": true,
+        "useQuerystring": false,
+        "gzip": true,
+        "useMtls": false,
+        "followAllRedirects": false,
+        "bodyType": ""
+      },
+      "metadata": {
+        "designer": {
+          "x": 2100,
+          "y": 0,
+          "name": "Count today's leads (daily cap)"
+        }
+      },
+      "filter": {
+        "name": "Not a duplicate",
+        "conditions": [
+          [
+            {
+              "a": "{{length(8.data.records)}}",
+              "o": "number:equal",
+              "b": "0"
+            }
+          ]
+        ]
+      },
+      "onerror": [
+        {
+          "id": 31,
+          "module": "http:ActionSendData",
+          "version": 3,
+          "parameters": {
+            "handleErrors": true,
+            "useNewZLibDeCompress": true
+          },
+          "mapper": {
+            "url": "{{2.error_alert_url}}",
+            "serializeUrl": false,
+            "method": "post",
+            "headers": [],
+            "qs": [],
+            "parseResponse": true,
+            "shareCookies": false,
+            "rejectUnauthorized": true,
+            "followRedirect": true,
+            "useQuerystring": false,
+            "gzip": true,
+            "useMtls": false,
+            "followAllRedirects": false,
+            "timeout": 10,
+            "bodyType": "raw",
+            "contentType": "application/json",
+            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2 FB\",\"step\":\"count_today_s_leads_daily_cap\",\"detail\":\"count_today_s_leads_daily_cap failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"\",\"lead_phone\":\"\",\"client_id\":\"\"}"
+          },
+          "metadata": {
+            "designer": {
+              "x": 2100,
+              "y": 200,
+              "name": "Alert S6: count_today_s_leads_daily_cap"
+            }
+          }
+        },
+        {
+          "id": 32,
+          "module": "builtin:Break",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+            "retry": true,
+            "count": 3,
+            "interval": 15
+          },
+          "metadata": {
+            "designer": {
+              "x": 2400,
+              "y": 200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": null,
+      "metadata": {
+        "designer": {
+          "x": 2400,
+          "y": 0,
+          "name": "Cap and phone"
+        }
+      },
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 10,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "https://lookups.twilio.com/v2/PhoneNumbers/{{4.phone}}",
+                "serializeUrl": false,
+                "method": "get",
+                "headers": [],
+                "qs": [
+                  {
+                    "name": "Fields",
+                    "value": "line_type_intelligence"
+                  }
+                ],
+                "parseResponse": true,
+                "shareCookies": false,
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "timeout": 10,
+                "authUser": "{{2.twilio_api_key}}",
+                "authPass": "{{2.twilio_api_secret}}",
+                "bodyType": ""
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 0,
+                  "name": "Twilio Lookup (mobile?)"
+                }
+              },
+              "filter": {
+                "name": "Under daily cap, phone looks valid",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(9.data.records)}}",
+                      "o": "number:less",
+                      "b": "{{ifempty(5.data.records[1].fields.daily_cap;50)}}"
+                    },
+                    {
+                      "a": "{{4.phone}}",
+                      "o": "text:pattern",
+                      "b": "^\\+1[2-9]\\d{9}$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 11,
+                  "module": "builtin:Resume",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "statusCode": "0",
+                    "data": ""
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 200
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 18,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "parameters": {},
+              "mapper": null,
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 0,
+                  "name": "SMS allowed?"
+                }
+              },
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 14,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
+                      "mapper": {
+                        "url": "{{2.process_lead_url}}",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "shareCookies": false,
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "timeout": 15,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"true\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"facebook_ad\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3300,
+                          "y": 0,
+                          "name": "Send to S3 (SMS ok)"
+                        }
+                      },
+                      "filter": {
+                        "name": "Mobile + consent",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{10.data.valid}}",
+                              "o": "text:equal",
+                              "b": "true"
+                            },
+                            {
+                              "a": "{{10.data.line_type_intelligence.type}}",
+                              "o": "text:notequal",
+                              "b": "landline"
+                            },
+                            {
+                              "a": "{{3.consent}}",
+                              "o": "text:equal",
+                              "b": "true"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 12,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "shareCookies": false,
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "timeout": 10,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3300,
+                              "y": 200,
+                              "name": "Alert S6: handoff_to_S3"
+                            }
+                          }
+                        },
+                        {
+                          "id": 13,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": 3,
+                            "interval": 15
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3600,
+                              "y": 200
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 17,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
+                      "mapper": {
+                        "url": "{{2.process_lead_url}}",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "shareCookies": false,
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "timeout": 15,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"facebook_ad\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 3300,
+                          "y": 400,
+                          "name": "Send to S3 (email only)"
+                        }
+                      },
+                      "filter": {
+                        "name": "Can't text this lead",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{10.data.valid}}",
+                              "o": "text:notequal",
+                              "b": "true"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{10.data.line_type_intelligence.type}}",
+                              "o": "text:equal",
+                              "b": "landline"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{3.consent}}",
+                              "o": "text:notequal",
+                              "b": "true"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 15,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "shareCookies": false,
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "timeout": 10,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3300,
+                              "y": 600,
+                              "name": "Alert S6: handoff_to_S3"
+                            }
+                          }
+                        },
+                        {
+                          "id": 16,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": 3,
+                            "interval": 15
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 3600,
+                              "y": 600
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 21,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "{{2.process_lead_url}}",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "shareCookies": false,
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "timeout": 15,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"facebook_ad\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 400,
+                  "name": "Send to S3 (bad phone, email only)"
+                }
+              },
+              "filter": {
+                "name": "Under daily cap, phone invalid",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(9.data.records)}}",
+                      "o": "number:less",
+                      "b": "{{ifempty(5.data.records[1].fields.daily_cap;50)}}"
+                    },
+                    {
+                      "a": "{{4.phone}}",
+                      "o": "text:notpattern",
+                      "b": "^\\+1[2-9]\\d{9}$"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 19,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {
+                    "handleErrors": true,
+                    "useNewZLibDeCompress": true
+                  },
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "shareCookies": false,
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "timeout": 10,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 600,
+                      "name": "Alert S6: handoff_to_S3"
+                    }
+                  }
+                },
+                {
+                  "id": 20,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": 3,
+                    "interval": 15
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 3000,
+                      "y": 600
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 22,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "{{2.error_alert_url}}",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "shareCookies": false,
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "timeout": 10,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2\",\"step\":\"daily_cap_reached\",\"detail\":\"Client hit its daily lead cap; this lead got email only (no SMS) - check for a spam flood, or raise daily_cap in Clients\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 2700,
+                  "y": 800,
+                  "name": "Alert S6: daily_cap_reached"
+                }
+              },
+              "filter": {
+                "name": "Over the daily cap",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(9.data.records)}}",
+                      "o": "number:greaterorequal",
+                      "b": "{{ifempty(5.data.records[1].fields.daily_cap;50)}}"
+                    }
+                  ]
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 33,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": null,
+                  "metadata": {
+                    "designer": {
+                      "x": 2700,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": 25,
+              "module": "http:ActionSendData",
+              "version": 3,
+              "parameters": {
+                "handleErrors": true,
+                "useNewZLibDeCompress": true
+              },
+              "mapper": {
+                "url": "{{2.process_lead_url}}",
+                "serializeUrl": false,
+                "method": "post",
+                "headers": [],
+                "qs": [],
+                "parseResponse": true,
+                "shareCookies": false,
+                "rejectUnauthorized": true,
+                "followRedirect": true,
+                "useQuerystring": false,
+                "gzip": true,
+                "useMtls": false,
+                "followAllRedirects": false,
+                "timeout": 15,
+                "bodyType": "raw",
+                "contentType": "application/json",
+                "data": "{\"auth\":\"{{2.internal_key}}\",\"client_record_id\":\"{{5.data.records[1].id}}\",\"client_id\":\"{{3.client_id}}\",\"name\":\"{{3.name}}\",\"email\":\"{{3.email}}\",\"phone\":\"{{4.phone}}\",\"sms_ok\":\"false\",\"consent_text\":\"{{3.consent_text}}\",\"company\":\"{{3.company}}\",\"service\":\"{{3.service}}\",\"message\":\"{{3.message}}\",\"zip\":\"{{3.zip}}\",\"source\":\"facebook_ad\",\"campaign\":\"{{3.campaign}}\",\"dedupe_key\":\"{{4.dedupe_key}}\",\"received_at\":\"{{now}}\"}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 3000,
+                  "y": 800,
+                  "name": "Send to S3 (over cap, email only)"
+                }
+              },
+              "onerror": [
+                {
+                  "id": 23,
+                  "module": "http:ActionSendData",
+                  "version": 3,
+                  "parameters": {
+                    "handleErrors": true,
+                    "useNewZLibDeCompress": true
+                  },
+                  "mapper": {
+                    "url": "{{2.error_alert_url}}",
+                    "serializeUrl": false,
+                    "method": "post",
+                    "headers": [],
+                    "qs": [],
+                    "parseResponse": true,
+                    "shareCookies": false,
+                    "rejectUnauthorized": true,
+                    "followRedirect": true,
+                    "useQuerystring": false,
+                    "gzip": true,
+                    "useMtls": false,
+                    "followAllRedirects": false,
+                    "timeout": 10,
+                    "bodyType": "raw",
+                    "contentType": "application/json",
+                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S2\",\"step\":\"handoff_to_S3\",\"detail\":\"handoff_to_S3 failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{3.email}}\",\"lead_phone\":\"{{4.phone}}\",\"client_id\":\"{{3.client_id}}\"}"
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 3000,
+                      "y": 1000,
+                      "name": "Alert S6: handoff_to_S3"
+                    }
+                  }
+                },
+                {
+                  "id": 24,
+                  "module": "builtin:Break",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {
+                    "retry": true,
+                    "count": 3,
+                    "interval": 15
+                  },
+                  "metadata": {
+                    "designer": {
+                      "x": 3300,
+                      "y": 1000
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": true,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 10,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": true,
+      "confidential": true,
+      "dataloss": false,
+      "dlq": true,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

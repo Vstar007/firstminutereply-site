@@ -351,7 +351,14 @@ def email_html(business: str, body: str, phone: str) -> str:
 
 
 # --------------------------------------------------------------------------- S1 / S2 intake
-def intake(name, fb: bool):
+def intake(name, fb: bool, live: dict | None = None):
+    """S1 (website), S2 (Facebook test webhook) or, with `live`, one client's real Facebook Page.
+
+    live = {"client_id": ..., "consent_text": ...}: the trigger is Facebook Lead Ads "New Lead"
+    (instant; the deploy script fills in its webhook), fields come from the Instant Form, and the
+    client is fixed because the Page belongs to one client. Consent is "true" only when the form
+    returned a custom-disclaimer (SMS consent checkbox) response.
+    """
     b = Blueprint(name)
     CFG = 2
     f = {  # payload field names
@@ -360,7 +367,11 @@ def intake(name, fb: bool):
         "zip": "zip_code" if fb else "zip", "service": "service_needed" if fb else "service",
         "message": "details" if fb else "message", "company": "company" if fb else "business",
     }
-    trig = b.webhook("Facebook lead (swap for Watch Leads)" if fb else "Website form")
+    if live:
+        trig = b.mod("facebook-lead-ads:NewLeadMultiple", 2, None, {"__IMTHOOK__": None},
+                     label="Facebook lead (" + live["client_id"] + ")")
+    else:
+        trig = b.webhook("Facebook lead (swap for Watch Leads)" if fb else "Website form")
     cfg = b.config()
     clean = b.setvars("Clean input", {
         "client_id": m(r"replace(lower(trim(1." + f["client"] + r'));"/[^a-z0-9-]/g";emptystring)'),
@@ -377,16 +388,30 @@ def intake(name, fb: bool):
         "honeypot": m(cut("1.companyWebsite", 50)) if not fb else "",
         "token": m(S(cut("1.turnstile_token", 2048))) if not fb else "",
     })
+    if live:
+        v = {x["name"]: x for x in clean["mapper"]["variables"]}
+        v["client_id"]["value"] = live["client_id"]
+        v["name"]["value"] = m(S(cut("trim(first(1.data.full_name))", 80)))
+        v["email"]["value"] = m(cut(r'replace(lower(trim(first(1.data.email)));"/[^a-z0-9@._+-]/g";emptystring)', 120))
+        v["digits"]["value"] = m(cut(r'replace(first(1.data.phone_number);"/\D/g";emptystring)', 15))
+        v["zip"]["value"] = ""
+        v["service"]["value"] = ""
+        v["message"]["value"] = ""
+        v["company"]["value"] = m(S(cut("first(1.data.company_name)", 80)))
+        v["consent"]["value"] = m('if(length(keys(1.customDisclaimerResponses)) > 0; "true"; "false")')
+        v["consent_text"]["value"] = live["consent_text"]
+        v["campaign"]["value"] = m(S(cut('ifempty(1.campaignName; "facebook_form")', 80)))
     gate = [cond(m("3.client_id"), "exist"), cond(m("3.email"), "exist")]
-    if fb:
+    if fb and not live:
         gate.append(cond(m("1.auth"), "text:equal", m(f"{CFG}.internal_key")))
-    else:
+    elif not fb:
         gate.append(cond(m("3.honeypot"), "notexist"))
         gate.append(cond(m("3.token"), "exist"))
     phone = b.setvars("Normalize phone", {
         "phone": "+1" + m("if(length(3.digits) = 11; substring(3.digits;1;11); 3.digits)"),
         "dedupe_key": m("3.client_id") + "|" + m("3.digits") + "|" + m("3.email"),
-    }, filter=filt("Passes honeypot / required fields" if not fb else "Authorized test payload",
+    }, filter=filt("Passes honeypot / required fields" if not fb else
+                                      "Has email" if live else "Authorized test payload",
                    gate))
     flow = [trig, cfg, clean, phone]
     # Client first: its row decides the Turnstile secret, allowed hostnames and daily cap.
@@ -1191,11 +1216,18 @@ def validate(bp) -> list[str]:
     return errors
 
 
+FMR_FB_CONSENT = ("I agree to receive text messages from FirstMinuteReply (InvolvingLife LLC) about my request. "
+                  "Msg & data rates may apply. Msg frequency varies (1-3 per inquiry). Reply STOP to opt out, "
+                  "HELP for help. Consent is not a condition of purchase. (Facebook Instant Form custom disclaimer)")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     builds = {
         "S1-web-intake.json": intake("LeadLock S1 - Website Intake", fb=False),
         "S2-facebook-intake.json": intake("LeadLock S2 - Facebook Lead Ads Intake", fb=True),
+        "S2-fb-firstminutereply.json": intake("LeadLock S2 FB - firstminutereply (Facebook Page leads)", fb=True,
+                                              live={"client_id": "firstminutereply", "consent_text": FMR_FB_CONSENT}),
         "S3-process-lead.json": process_lead(),
         "S4-followup-24h.json": followup(),
         "S5-sms-replies.json": replies(),

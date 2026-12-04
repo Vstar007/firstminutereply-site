@@ -582,9 +582,11 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
 4. **Form.** Add their domain to the Turnstile widget (past 10 hostnames, give them their own widget and put its secret in their `turnstile_secret`). Install [`embed/contractor-form.html`](embed/contractor-form.html) on their site with their `client_id`.
    *Verify:* a live submission as in 6.1.
 5. **Facebook (if they run lead ads).**
-   1. Clone S2, replace module 1 with **Facebook Lead Ads → Watch Leads**, and connect their page and form.
-   2. In module 3 "Clean input", remap the fields and set `client_id` to theirs. Set `consent` to `true` only if the Meta form has an SMS consent checkbox.
-   3. In module 4's filter, delete the `1.auth` condition.
+   1. Their Instant Form needs the SMS consent custom disclaimer with a required checkbox (Consent kit, section 4).
+   2. Connect Facebook Lead Ads in Make through a Make credential request; they (or you, as their Page partner) sign in and allow only their Page.
+   3. Create a `facebook-lead-ads-new-event` webhook with that connection, Page and form.
+   4. Add an `intake(..., fb=True, live={"client_id": ..., "consent_text": ...})` entry in `build_blueprints.py` (copy `S2-fb-firstminutereply.json`), build, then deploy: `python scripts/leadlock_make_deploy.py S2FB --file <json> --hook-id <id> --schedule '{"type":"immediately"}'` and turn it ON.
+   5. Facebook connections expire after 60 days: set a reconnect reminder.
 
    *Verify:* Meta's **Lead Ads Testing Tool** lead appears with `source: facebook_ad`.
 6. **Tell them how it works:** the reply codes (`1` booked, `2` no answer, `3` not a fit), and that the Twilio number is their business line for missed-call text-back.

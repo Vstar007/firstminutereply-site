@@ -93,7 +93,13 @@ def main():
     fill(flow)
 
     hook_url = None
-    if flow[0]["module"] == "gateway:CustomWebHook":
+    if flow[0]["module"].startswith("facebook-lead-ads:"):
+        # Facebook "New Lead" is an app webhook: create it first (hooks_create, type
+        # facebook-lead-ads-new-event, with the connection, Page and form) and pass --hook-id.
+        if not a.hook_id:
+            sys.exit("Facebook trigger: pass --hook-id of the facebook-lead-ads-new-event webhook")
+        flow[0]["parameters"]["__IMTHOOK__"] = a.hook_id
+    elif flow[0]["module"] == "gateway:CustomWebHook":
         hook_id = a.hook_id
         if not hook_id and a.scenario_id:
             sc = must(call("GET", f"/scenarios/{a.scenario_id}", tok=tok), "read scenario")["scenario"]
