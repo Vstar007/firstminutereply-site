@@ -565,6 +565,22 @@ def newclients(a):
     done(True, "no client rows yet; Airtable Free and S4 every 3 h are still fine")
 
 
+
+def balance(a):
+    """Twilio prepaid balance. FAIL below the floor so a daily task can warn before texts stop at $0."""
+    sid, key, secret = need("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET")
+    auth = base64.b64encode(f"{key}:{secret}".encode()).decode()
+    status, data = call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Balance.json",
+                        headers={"Authorization": "Basic " + auth})
+    if status != 200:
+        done(False, f"Twilio returned {status}: {data}")
+    bal = float(data.get("balance", 0))
+    print(f"  Twilio balance: ${bal:.2f} {data.get('currency', '')}")
+    if bal < a.floor:
+        done(False, f"LOW BALANCE: under ${a.floor:.2f}. Add funds or turn on auto-recharge now; at $0 all texts and calls stop")
+    done(True, f"balance is above ${a.floor:.2f}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -586,6 +602,8 @@ def main():
     p = sub.add_parser("lead"); p.add_argument("--email"); p.add_argument("--phone"); p.add_argument("--source")
     p.set_defaults(fn=lead)
     sub.add_parser("old-webhook").set_defaults(fn=old_webhook)
+    p = sub.add_parser("balance", help="Twilio balance; FAIL under --floor")
+    p.add_argument("--floor", type=float, default=5.0); p.set_defaults(fn=balance)
     sub.add_parser("newclients", help="first-client watch (Airtable upgrade reminder)").set_defaults(fn=newclients)
     p = sub.add_parser("cleanweek"); p.add_argument("--start", default="2026-12-04"); p.set_defaults(fn=cleanweek)
     a = ap.parse_args()
