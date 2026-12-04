@@ -557,7 +557,9 @@ def newclients(a):
     if status != 200:
         done(False, f"Airtable returned {status}: {data}")
     internal = {"firstminutereply", "leadlock-health"}
-    real = [r["fields"] for r in data.get("records", []) if r["fields"].get("client_id") not in internal]
+    real = [r["fields"] for r in data.get("records", [])
+            if r["fields"].get("client_id") not in internal
+            and not str(r["fields"].get("client_id", "")).startswith("test-")]   # test-* rows are test clients
     for f in real:
         print(f"  client row: {f.get('client_id')} (active: {bool(f.get('active'))})")
     if real:
