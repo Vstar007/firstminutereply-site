@@ -1,0 +1,56 @@
+# LeadLock cloud review. Copy this file to .github/workflows/review.yml in the PRIVATE repo
+# "leadlock-monitor" (never into the public site repo: Actions logs on a public repo are public).
+#
+# Runs the Morning and Night Review on GitHub's computers, so it works with the PC off, lost or stolen.
+# Read-only. Uses its own read-only monitor keys (repo Settings > Secrets and variables > Actions).
+# Emails the full report to OWNER_EMAIL. A failed run also makes GitHub email you.
+name: LeadLock review
+
+on:
+  schedule:
+    - cron: "45 15 * * *"   # 8:45 AM Mountain Standard Time (9:45 AM in summer)
+    - cron: "0 4 * * *"     # 9:00 PM Mountain Standard Time (10:00 PM in summer)
+  workflow_dispatch: {}      # "Run workflow" button for a review on demand
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leadlock-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Get the reviewed LeadLock code (public site repo, read-only)
+        run: git clone --depth 1 https://github.com/Vstar007/firstminutereply-site.git site
+
+      - name: Restore the last review (to show what changed)
+        uses: actions/cache/restore@v4
+        with:
+          path: reports
+          key: leadlock-review-${{ github.run_id }}
+          restore-keys: leadlock-review-
+
+      - name: Run the review and email it
+        working-directory: site
+        env:
+          LEADLOCK_CLOUD: "1"
+          LEADLOCK_REPORTS: ${{ github.workspace }}/reports
+          MAKE_API_TOKEN: ${{ secrets.MAKE_API_TOKEN }}
+          AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_API_KEY: ${{ secrets.TWILIO_API_KEY }}
+          TWILIO_API_SECRET: ${{ secrets.TWILIO_API_SECRET }}
+          RESEND_KEY: ${{ secrets.RESEND_KEY }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+        run: python3 scripts/leadlock_cloud_review.py
+
+      - name: Save this review for next time
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: reports
+          key: leadlock-review-${{ github.run_id }}

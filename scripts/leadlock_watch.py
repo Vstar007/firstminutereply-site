@@ -43,7 +43,10 @@ import leadlock_verify as v
 ROOT = Path(__file__).resolve().parents[1]
 BLUEPRINTS = ROOT / "automation" / "leadlock" / "blueprints"
 AI_BUSINESS = next((p for p in Path(__file__).resolve().parents if p.name.lower() == "ai-business"), ROOT.parent)
-REPORTS = AI_BUSINESS / "LeadLock reports"
+# Cloud mode (GitHub Actions monitor): keys come from env vars, there is no AI-Business folder,
+# and the live keys are not present, so the exact-key leak scan stays on the PC review.
+CLOUD = v.os.environ.get("LEADLOCK_CLOUD") == "1"
+REPORTS = Path(v.os.environ["LEADLOCK_REPORTS"]) if v.os.environ.get("LEADLOCK_REPORTS") else AI_BUSINESS / "LeadLock reports"
 BASE_ID = "appqkBtpYqW4UJtjp"
 TEAM = 2509944
 MAKE = "https://us2.make.com/api/v2"
@@ -101,8 +104,13 @@ def ts(s):
 
 # --------------------------------------------------------------------------- shared reads (cached)
 def make(path):
-    import keyring
-    tok = keyring.get_password("LeadLock", "make_api_token")
+    tok = v.os.environ.get("MAKE_API_TOKEN")
+    if not tok:
+        try:
+            import keyring
+            tok = keyring.get_password("LeadLock", "make_api_token")
+        except Exception:
+            tok = None
     if not tok:
         sys.exit("FAIL: no Make API token saved (python scripts/leadlock_secrets.py set make_api_token)")
     return v.call(MAKE + path, headers={"Authorization": f"Token {tok}", "User-Agent": "leadlock-watch/1.0"})
@@ -354,9 +362,15 @@ def ops():
         _, comp = v.call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/Compliance/Usa2p", headers=hdr)
         verified |= any(c.get("campaign_status") == "VERIFIED" for c in (comp or {}).get("compliance", []))
     add(S, "PASS" if verified else "FAIL", "Texting registration (A2P)", "VERIFIED" if verified else "not verified")
-    (ant,) = v.need("ANTHROPIC_API_KEY")
-    st, _ = v.anthropic_whoami(ant)
-    add(S, "PASS" if st == 200 else "FAIL", "Anthropic key", f"HTTP {st}")
+    if CLOUD:
+        # The monitor holds no Anthropic key. The live key is proven by today's S11 test lead (Claude wrote it).
+        e2e = next((r for r in results if r[2].startswith("End-to-end test lead")), None)
+        add(S, e2e[1] if e2e else "WARN", "Anthropic key",
+            "proven by today's test lead" if e2e and e2e[1] == "PASS" else "not proven: see the end-to-end test lead line")
+    else:
+        (ant,) = v.need("ANTHROPIC_API_KEY")
+        st, _ = v.anthropic_whoami(ant)
+        add(S, "PASS" if st == 200 else "FAIL", "Anthropic key", f"HTTP {st}")
     rs = v.os.environ.get("RESEND_KEY") or v._from_keyring("RESEND_KEY")
     st, _ = v.resend_whoami(rs) if rs else (0, None)
     add(S, "PASS" if st == 200 else "FAIL", "Resend key", f"HTTP {st}")
@@ -414,6 +428,8 @@ def site_get(path, follow=True):
 
 
 def secret_values():
+    if CLOUD:
+        return {}
     import keyring
     vals = {}
     for env, name in list(v.KEYRING_NAMES.items()) + [("MAKE", "make_api_token")]:
@@ -484,11 +500,14 @@ def security():
         if any(re.search(pt, text) for pt in KEY_PATTERNS):
             pattern_hits.add(rel)
     _, privacy, _ = site_get("/privacy")
+    for page, body in (("home page", html), ("privacy page", privacy)):
+        if any(re.search(pt, body) for pt in KEY_PATTERNS):
+            pattern_hits.add(f"website {page}")
     for name, val in vals.items():
         if val in html or val in privacy:
             leaks.add(f"{name} key on the live website")
     scanned = 0
-    for p in AI_BUSINESS.rglob("*"):
+    for p in ([] if CLOUD else AI_BUSINESS.rglob("*")):
         parts = {x.lower() for x in p.parts}
         if {".git", "node_modules", "__pycache__", "tracker_backups"} & parts or not p.is_file() \
                 or p.suffix.lower() not in TEXT_EXT:
@@ -503,21 +522,23 @@ def security():
         for name, val in vals.items():
             if val in text:
                 leaks.add(f"{name} key in {p.relative_to(AI_BUSINESS)}")
-    add(S, "FAIL" if leaks else "PASS", "No live key in repo, website or AI-Business files",
-        "; ".join(sorted(leaks)) + " (rotate that key, then delete the copy)" if leaks
-        else f"{len(vals)} keys checked against {len(tracked)} repo files, the site and {scanned} local text files")
-    add(S, "FAIL" if pattern_hits else "PASS", "No key-shaped text in the repo",
+    if not CLOUD:
+        add(S, "FAIL" if leaks else "PASS", "No live key in repo, website or AI-Business files",
+            "; ".join(sorted(leaks)) + " (rotate that key, then delete the copy)" if leaks
+            else f"{len(vals)} keys checked against {len(tracked)} repo files, the site and {scanned} local text files")
+    add(S, "FAIL" if pattern_hits else "PASS", "No key-shaped text in the repo or on the website",
         ", ".join(sorted(pattern_hits)) if pattern_hits else "none")
 
     # Key scopes.
-    rs = vals.get("resend")
+    rs = vals.get("resend") or v.os.environ.get("RESEND_KEY")
+    tag = " (monitor key)" if CLOUD else ""
     st, data = v.resend_whoami(rs) if rs else (0, {})
-    add(S, "PASS" if st == 200 and data.get("restricted") else "FAIL", "Resend key is sending-only",
+    add(S, "PASS" if st == 200 and data.get("restricted") else "FAIL", "Resend key is sending-only" + tag,
         "ok" if st == 200 and data.get("restricted") else "key has full access or failed: replace it with a Sending-access key")
-    at = vals.get("airtable")
+    at = vals.get("airtable") or v.os.environ.get("AIRTABLE_TOKEN")
     st, data = v.call("https://api.airtable.com/v0/meta/bases", headers={"Authorization": f"Bearer {at}"})
     nb = len(data.get("bases", [])) if st == 200 else -1
-    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the LeadLock base", f"{nb} base(s)")
+    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the LeadLock base" + tag, f"{nb} base(s)")
 
     # Make.
     st, d = make(f"/hooks?teamId={TEAM}")

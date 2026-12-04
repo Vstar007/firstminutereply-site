@@ -8,6 +8,8 @@ Two reviews run on their own every day:
 
 Both save a summary to `AI-Business/LeadLock reports/review-YYYY-MM-DD-morning.md` or `-night.md`.
 
+The same two reviews also run in the cloud (GitHub Actions, private repo `leadlock-monitor`), so they keep running and emailing you when the PC is off, broken or stolen. See [monitor/README.md](monitor/README.md). The cloud review covers checks 1 to 14; the full Audit and the exact live-key file scan stay on the PC.
+
 ## Always on (inside Make and Twilio, run even when the PC is off)
 
 When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 AM; 5 daily 3:00 AM; 6 Mondays 8:00 AM; 7 always; 8 and 9 in the Morning and Night Review; 10 daily 9:21 AM; 11 daily 5:13 PM until Dec 10; 12 on their dates; 13 before each client's first lead (the reviews run it for every paying client); 14 on demand; 15 short verdict every Morning Review, full on `/audit`.
@@ -22,7 +24,7 @@ When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 
 | 6 | **Weekly Report** | S8 sends each client their results every Monday at 8:00 | Ops Watch "S8 weekly report" |
 | 7 | **Spend Alarm** | Twilio alerts at $20 spent in a day | Security Watch "Twilio daily spending alarm" |
 
-## On this PC (scheduled tasks in the Claude app; skip if the PC is off)
+## Reviews (on the PC in the Claude app, and in the cloud monitor)
 
 | # | Name | What it does | Where its status comes from |
 |---|---|---|---|
