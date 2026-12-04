@@ -24,6 +24,7 @@ Write these fields:
 - contractor_summary: at most 280 characters for the contractor's phone. Give the issue in a few words, how urgent it is, and a suggested first sentence for the callback in quotes.
 
 Rules for everything the lead will see:
+- Write like a real person texting: short, plain sentences. Never use em dashes or en dashes; use periods or commas instead. No buzzwords.
 - No links, URLs, email addresses, prices, discounts, guarantees or diagnoses.
 - Never promise a technician arrival time beyond "<<response_promise>>".
 - If the lead mentions a gas smell or a carbon monoxide alarm, the SMS must tell them to leave the home and call 911 or their gas company first, then that the team will follow up. Set urgency to HIGH.

@@ -56,6 +56,12 @@ def unsign(expr: str) -> str:
             + r';"/\s+[\x2D–—]+\s*[A-Za-z][A-Za-z \x26\x27.,]{0,59}\s*$/";emptystring)')
 
 
+def undash(expr: str) -> str:
+    """Safety net for the copy rule (no em or en dashes in anything a customer reads):
+    turn any dash the AI still wrote into a comma. Hyphens (301-2546, follow-up) are kept."""
+    return "replace(" + expr + r';"/\s*[–—]+\s*/g";", ")'
+
+
 def m(expr: str) -> str:
     return "{{" + expr + "}}"
 
@@ -613,7 +619,7 @@ def process_lead():
             "sms": "Hi " + m(f"{X}.first_name") + ", thanks for contacting " + m(f"{X}.business")
                    + "! We got your request and will call you " + m(f"{X}.promise")
                    + ". Need us sooner? Call " + m(f"{X}.booking_phone"),
-            "email_subject": "We got your request - " + m(f"{X}.business"),
+            "email_subject": m(f"{X}.business") + ": we got your request",
             "email_body": "Hi " + m(f"{X}.first_name") + ", thank you for reaching out to "
                           + m(f"{X}.business") + ". We received your request about: "
                           + m("1.service") + ". A member of our team will call you "
@@ -631,9 +637,9 @@ def process_lead():
     P = parse["id"]
     good_ai, bad_ai = ai_checks(P)
     ai_vars = b.setvars("AI messages", {
-        "sms": m(S(unsign(cut(f"{P}.sms_message", 240)))),
-        "email_subject": m(S(cut(f"{P}.email_subject", 80))),
-        "email_body": m(S(cut(f"{P}.email_body", 1200))),
+        "sms": m(S(undash(unsign(cut(f"{P}.sms_message", 240))))),
+        "email_subject": m(S(undash(cut(f"{P}.email_subject", 80)))),
+        "email_body": m(S(undash(cut(f"{P}.email_body", 1200)))),
         "summary": m(S(cut(f"{P}.contractor_summary", 300))),
         "score": m(f"{P}.lead_score"), "urgency": m(f"{P}.urgency"),
         "service_type": m(S(cut(f"{P}.service_type", 40))), "ai_used": "true",
@@ -708,7 +714,7 @@ def followup():
             "sms": "Hi " + m(f"{X}.first_name") + ", just checking in from " + m(f"{X}.business")
                    + " about your request. Still need help? Reply YES or call "
                    + m(f"{X}.booking_phone"),
-            "email_subject": "Still need help? - " + m(f"{X}.business"),
+            "email_subject": m(f"{X}.business") + ": still need help?",
             "email_body": "Hi " + m(f"{X}.first_name") + ", we wanted to check in about your "
                           "request. If you still need help, reply to this email or call us at "
                           + m(f"{X}.booking_phone") + ".",
@@ -720,9 +726,9 @@ def followup():
     P = parse["id"]
     good_ai, bad_ai = ai_checks(P)
     ai_vars = b.setvars("AI follow-up", {
-        "sms": m(S(unsign(cut(f"{P}.sms_message", 220)))),
-        "email_subject": m(S(cut(f"{P}.email_subject", 80))),
-        "email_body": m(S(cut(f"{P}.email_body", 800))),
+        "sms": m(S(undash(unsign(cut(f"{P}.sms_message", 220))))),
+        "email_subject": m(S(undash(cut(f"{P}.email_subject", 80)))),
+        "email_body": m(S(undash(cut(f"{P}.email_body", 800)))),
     }, filter=good_ai)
     t1 = template(bad_ai)
     t2 = template(bad)

@@ -7,4 +7,6 @@ Write these fields:
 - email_subject: at most 60 characters.
 - email_body: two or three short plain-text sentences with the same message.
 
+Write like a real person texting: short, plain sentences. Never use em dashes or en dashes; use periods or commas instead. No buzzwords.
+
 Do not include links, URLs, prices, discounts, guarantees, diagnoses or specific appointment times. Do not pressure or guilt the lead.

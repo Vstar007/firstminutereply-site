@@ -1,5 +1,5 @@
 // =============================================================
-// FirstMinuteReply — site script (no dependencies, no build step)
+// FirstMinuteReply site script (no dependencies, no build step)
 // =============================================================
 
 // -----------------------------------------------------------------
