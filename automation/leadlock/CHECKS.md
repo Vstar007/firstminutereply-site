@@ -10,6 +10,8 @@ Both save a summary to `AI-Business/LeadLock reports/review-YYYY-MM-DD-morning.m
 
 ## Always on (inside Make and Twilio, run even when the PC is off)
 
+When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 AM; 5 daily 3:00 AM; 6 Mondays 8:00 AM; 7 always; 8 and 9 in the Morning and Night Review; 10 daily 9:21 AM; 11 daily 5:13 PM until Dec 10; 12 on their dates; 13 before each client's first lead (the reviews run it for every paying client); 14 on demand; 15 short verdict every Morning Review, full on `/audit`.
+
 | # | Name | What it does | Where its status comes from |
 |---|---|---|---|
 | 1 | **Lead Guard** | The safety gates every lead passes: active client, Turnstile, honeypot, allowed form site, duplicates, daily cap, consent, mobile check, cleaned lead text, checked AI reply, no dashes, fallback template, retries, STOP handling, one follow-up per lead | Ops Watch lines for S1, S3, S4, S5, S7 plus Security Watch "Deployed scenarios match the reviewed code" |
@@ -37,6 +39,20 @@ Both save a summary to `AI-Business/LeadLock reports/review-YYYY-MM-DD-morning.m
 | 13 | **Go-Live Gate** | Must pass before a client's first real lead and before billing starts | `python scripts/leadlock_watch.py golive --client <id>` |
 | 14 | **Spot Check** | One-off checks: keys, Twilio, texting approval, Airtable, balance, one lead | `python scripts/leadlock_verify.py <check>` |
 | 15 | **Audit** | The 6-part skeptical owner audit, ending READY TO SELL or NOT READY | `/audit` |
+
+## Report format (every review and every /status uses this)
+
+Always show all of it, even when everything is OK. Never shorten it to "all good".
+
+1. **Headline:** `<Morning Review | Night Review | Status> <date> <time>: N OK, N WATCH, N BROKEN`. Then one line: Twilio balance, real leads in 72 h, median reply seconds, active paying clients.
+2. **All 15 checks:** one table with every row, in this order, even the ones that are fine:
+   `# | Name | What it does | When it runs | Status | Latest result (with time)`.
+   Copy "What it does" and "When it runs" from the tables above.
+3. **Live tests and checks:** every line the watch printed, PASS, WARN and FAIL, grouped under OPS and SECURITY, exactly as printed. The end-to-end test lead line goes first under OPS.
+4. **Scheduled tasks:** each one's last run (time, status, one-line summary) and next run.
+5. **What to do:** one line for each WATCH or BROKEN. "Nothing to do" if there are none.
+6. **Changed since the last review:** new problems, things fixed, balance and lead count change.
+7. **Audit:** latest verdict (READY TO SELL or NOT READY) and its top 3 blockers.
 
 ## Status words
 
