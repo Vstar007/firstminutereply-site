@@ -628,7 +628,7 @@ def process_lead():
 
 # --------------------------------------------------------------------------- S4 follow-up
 def followup():
-    b = Blueprint("LeadLock S4 - 24h Follow-up (schedule: every 60 min)")
+    b = Blueprint("LeadLock S4 - 24h Follow-up (schedule: every 3 h)")
     CFG = 1
     cfg = b.config()
     search = b.airtable("Leads due for follow-up", "get", "/Leads", CFG, qs={

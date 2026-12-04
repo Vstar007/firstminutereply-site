@@ -1,5 +1,5 @@
 {
-  "name": "LeadLock S4 - 24h Follow-up (schedule: every 60 min)",
+  "name": "LeadLock S4 - 24h Follow-up (schedule: every 3 h)",
   "flow": [
     {
       "id": 1,

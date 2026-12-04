@@ -516,7 +516,7 @@ A second call the same day sends no second text.
 2. In S4's "Leads due for follow-up" module, change `>=24` to `>=0` and save.
 3. Click **Run once**. One follow-up text and email arrive, and the lead turns `Followed Up`.
 4. Click **Run once** again. Nothing is sent.
-5. Change `>=0` back to `>=24`, save, and set scheduling to every 60 minutes, ON.
+5. Change `>=0` back to `>=24`, save, and set scheduling to every 3 hours, ON. (Every 3 hours keeps LeadLock under the Airtable Free plan's 1,000 API calls a month. Once Airtable is on a paid plan, change it to every 60 minutes.)
 
 ### 5.2 S8 Weekly Report
 **Do:** import `S8-weekly-report.json`.

@@ -549,6 +549,22 @@ def cleanweek(a):
          else "clean week not complete yet")
 
 
+
+def newclients(a):
+    """First-client watch: any Clients row besides the two internal ones means a client has signed."""
+    os.environ.setdefault("AIRTABLE_BASE_ID", "appqkBtpYqW4UJtjp")
+    status, data = airtable_get("Clients?fields%5B%5D=client_id&fields%5B%5D=active")
+    if status != 200:
+        done(False, f"Airtable returned {status}: {data}")
+    internal = {"firstminutereply", "leadlock-health"}
+    real = [r["fields"] for r in data.get("records", []) if r["fields"].get("client_id") not in internal]
+    for f in real:
+        print(f"  client row: {f.get('client_id')} (active: {bool(f.get('active'))})")
+    if real:
+        done(False, "FIRST CLIENT FOUND: upgrade Airtable to a paid plan now, then set S4 back to every 60 minutes")
+    done(True, "no client rows yet; Airtable Free and S4 every 3 h are still fine")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -570,6 +586,7 @@ def main():
     p = sub.add_parser("lead"); p.add_argument("--email"); p.add_argument("--phone"); p.add_argument("--source")
     p.set_defaults(fn=lead)
     sub.add_parser("old-webhook").set_defaults(fn=old_webhook)
+    sub.add_parser("newclients", help="first-client watch (Airtable upgrade reminder)").set_defaults(fn=newclients)
     p = sub.add_parser("cleanweek"); p.add_argument("--start", default="2026-12-04"); p.set_defaults(fn=cleanweek)
     a = ap.parse_args()
     a.fn(a)
