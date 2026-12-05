@@ -28,6 +28,17 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 AIRTABLE = "https://api.airtable.com/v0/{{CFG.airtable_base_id}}"
 
+# Trade profile (Clients fields read by S3's prompt). A blank field uses this HVAC and plumbing
+# wording, so existing clients behave exactly as before. No ; or " inside (IML argument rules).
+TRADE_DEFAULTS = {
+    "urgent_signals": ("no heat in freezing weather, no cooling in extreme heat, an active leak or flooding, "
+                       "a sewage backup or no water"),
+    "soon_signals": "a unit not working right, a slow leak or a water heater problem",
+    "job_examples": "AC Repair, Water Heater Leak, Furnace Replacement or Drain Clog",
+    "safety_rule": "none beyond the gas and carbon monoxide rule above.",
+}
+TRADE_MAX = {"urgent_signals": 400, "soon_signals": 300, "job_examples": 160, "safety_rule": 300}
+
 
 # --------------------------------------------------------------------------- IML helpers
 def S(expr: str) -> str:
@@ -538,11 +549,14 @@ def process_lead():
         "from_email": m(S(cut(cf("from_email"), 120))),
         "timezone": m(S(cut(f"ifempty({cf('timezone')};\"America/Chicago\")", 40))),
         "first_name": m(S(cut("first(split(1.name;space))", 40))),
+        # Trade profile: blank fields keep the HVAC and plumbing wording (TRADE_DEFAULTS).
+        **{k: m(S(cut(f"ifempty({cf(k)};\"{v}\")", TRADE_MAX[k]))) for k, v in TRADE_DEFAULTS.items()},
     })
     X = ctx["id"]
     system = fill(load("prompts/initial-system.txt"), {
         "business_name": m(f"{X}.business"), "trade": m(f"{X}.trade"), "city": m(f"{X}.city"),
-        "booking_phone": m(f"{X}.booking_phone"), "response_promise": m(f"{X}.promise")})
+        "booking_phone": m(f"{X}.booking_phone"), "response_promise": m(f"{X}.promise"),
+        **{k: m(f"{X}.{k}") for k in TRADE_DEFAULTS}})
     user = fill(load("prompts/initial-user.txt"), {
         "name": m("1.name"), "service": m("1.service"),
         "message": m("1.company") + " " + m("1.message"), "zip": m("1.zip"),

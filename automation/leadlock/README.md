@@ -2,7 +2,7 @@
 
 LeadLock captures every lead from a contractor's website form or Facebook/Instagram Lead Ads. Within 60 seconds it texts and emails the lead with an AI-written reply. It alerts the contractor (and phones them for urgent jobs), logs everything in Airtable, and sends one follow-up 24 hours later if the lead hasn't replied. It runs on Make.com, with Claude, Twilio, Resend (email) and Airtable.
 
-Setup steps: [SETUP.md](SETUP.md). Data model: [airtable-schema.md](airtable-schema.md).
+Setup steps: [SETUP.md](SETUP.md). Data model: [airtable-schema.md](airtable-schema.md). Other trades (roofing, electrical and more): [templates/trade-profiles.md](templates/trade-profiles.md).
 
 ## How it flows
 

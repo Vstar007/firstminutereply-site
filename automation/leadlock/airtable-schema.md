@@ -28,6 +28,10 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `forward_phone` | Phone | `+15125550111` | S7: where calls to the Twilio number ring first. Blank = `owner_phone` |
 | `weekly_report` | Checkbox | ✓ | S8: send the Monday results report |
 | `avg_job_value` | Currency | 1800 | S8: used to estimate the value of booked jobs. Blank = no dollar figure |
+| `urgent_signals` | Long text | `water coming through the ceiling, a tree on the roof` | Trade profile, S3 prompt: what counts as an emergency (scores 80+). Blank = HVAC and plumbing list |
+| `soon_signals` | Long text | `loose shingles, a small leak in heavy rain` | Trade profile, S3 prompt: repairs needed soon (50 to 79). Blank = HVAC and plumbing list |
+| `job_examples` | Single line text | `Roof Leak, Shingle Repair or Roof Replacement` | Trade profile, S3 prompt: example job names for `service_type`. Blank = AC Repair, Water Heater Leak, Furnace Replacement or Drain Clog |
+| `safety_rule` | Long text | `if the ceiling is sagging, tell them to stay out of that room` | Trade profile, S3 prompt: one extra safety instruction. The gas smell and carbon monoxide rule always applies. Blank = none |
 
 ## Table `Leads` (one row per captured lead)
 
