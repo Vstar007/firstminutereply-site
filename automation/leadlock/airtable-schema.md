@@ -12,7 +12,7 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `city` | Single line text | `Austin, TX` | AI prompt |
 | `owner_name` | Single line text | `Dana` | Contractor alerts |
 | `owner_phone` | Phone | `+15125550100` | Contractor SMS / urgent call (E.164) |
-| `owner_email` | Email | `dana@austinair.com` | Reply-to on lead emails |
+| `owner_email` | Email | `dana@austinair.com` | Reply-to on lead emails, and where the email copy of each new-lead alert goes |
 | `twilio_from` | Single line text | `+15125550199` | Sender number; also how S5 finds the client for an inbound text (E.164) |
 | `from_email` | Email | `service@austinair.com` | Resend sender (its domain must be verified in Resend) |
 | `booking_phone` | Single line text | `(512) 555-0100` | Shown to leads in messages |

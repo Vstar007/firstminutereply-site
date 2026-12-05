@@ -92,7 +92,7 @@
       },
       "onerror": [
         {
-          "id": 64,
+          "id": 73,
           "module": "http:ActionSendData",
           "version": 3,
           "parameters": {
@@ -127,7 +127,7 @@
           }
         },
         {
-          "id": 65,
+          "id": 74,
           "module": "builtin:Break",
           "version": 1,
           "parameters": {},
@@ -293,7 +293,7 @@
       ]
     },
     {
-      "id": 63,
+      "id": 72,
       "module": "builtin:BasicRouter",
       "version": 1,
       "parameters": {},
@@ -361,7 +361,7 @@
               ]
             },
             {
-              "id": 44,
+              "id": 50,
               "module": "builtin:BasicRouter",
               "version": 1,
               "parameters": {},
@@ -463,7 +463,7 @@
                       }
                     },
                     {
-                      "id": 25,
+                      "id": 28,
                       "module": "builtin:BasicRouter",
                       "version": 1,
                       "parameters": {},
@@ -830,10 +830,15 @@
                                 "useNewZLibDeCompress": true
                               },
                               "mapper": {
-                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Calls.json",
+                                "url": "https://api.resend.com/emails",
                                 "serializeUrl": false,
                                 "method": "post",
-                                "headers": [],
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.resend_key}}"
+                                  }
+                                ],
                                 "qs": [],
                                 "parseResponse": true,
                                 "shareCookies": false,
@@ -843,44 +848,29 @@
                                 "gzip": true,
                                 "useMtls": false,
                                 "followAllRedirects": false,
-                                "authUser": "{{2.twilio_api_key}}",
-                                "authPass": "{{2.twilio_api_secret}}",
-                                "bodyType": "x_www_form_urlencoded",
-                                "formFields": [
-                                  {
-                                    "key": "To",
-                                    "value": "{{4.alert_phone}}"
-                                  },
-                                  {
-                                    "key": "From",
-                                    "value": "{{4.twilio_from}}"
-                                  },
-                                  {
-                                    "key": "Twiml",
-                                    "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{9.service_type}}. Check your text messages now.</Say></Response>"
-                                  }
-                                ]
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{4.owner_email}}\"],\"reply_to\":\"{{ifempty(1.email;4.owner_email)}}\",\"subject\":\"New lead: {{1.name}} ({{9.score}}/100 {{9.urgency}})\",\"text\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{9.service_type}}. Score {{9.score}}/100, {{9.urgency}}. {{9.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\",\"html\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{9.service_type}}. Score {{9.score}}/100, {{9.urgency}}. {{9.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\"}"
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
                                   "y": 1200,
-                                  "name": "Urgent call to contractor"
+                                  "name": "Email to contractor"
                                 }
                               },
                               "filter": {
-                                "name": "Score over 75 and urgent calls on",
+                                "name": "Contractor email set, not the health check",
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{9.score}}",
-                                      "o": "number:greater",
-                                      "b": "75"
+                                      "a": "{{4.owner_email}}",
+                                      "o": "exist"
                                     },
                                     {
-                                      "a": "{{3.data.fields.urgent_call}}",
-                                      "o": "text:equal",
-                                      "b": "true"
+                                      "a": "{{1.client_id}}",
+                                      "o": "text:notequal",
+                                      "b": "leadlock-health"
                                     }
                                   ]
                                 ]
@@ -911,13 +901,13 @@
                                     "timeout": 10,
                                     "bodyType": "raw",
                                     "contentType": "application/json",
-                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_email\",\"detail\":\"contractor_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
                                   },
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
                                       "y": 1400,
-                                      "name": "Alert S6: urgent_call"
+                                      "name": "Alert S6: contractor_email"
                                     }
                                   }
                                 },
@@ -953,6 +943,129 @@
                                 "useNewZLibDeCompress": true
                               },
                               "mapper": {
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Calls.json",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [],
+                                "qs": [],
+                                "parseResponse": true,
+                                "shareCookies": false,
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "authUser": "{{2.twilio_api_key}}",
+                                "authPass": "{{2.twilio_api_secret}}",
+                                "bodyType": "x_www_form_urlencoded",
+                                "formFields": [
+                                  {
+                                    "key": "To",
+                                    "value": "{{4.alert_phone}}"
+                                  },
+                                  {
+                                    "key": "From",
+                                    "value": "{{4.twilio_from}}"
+                                  },
+                                  {
+                                    "key": "Twiml",
+                                    "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{9.service_type}}. Check your text messages now.</Say></Response>"
+                                  }
+                                ]
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3000,
+                                  "y": 1600,
+                                  "name": "Urgent call to contractor"
+                                }
+                              },
+                              "filter": {
+                                "name": "Score over 75 and urgent calls on",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{9.score}}",
+                                      "o": "number:greater",
+                                      "b": "75"
+                                    },
+                                    {
+                                      "a": "{{3.data.fields.urgent_call}}",
+                                      "o": "text:equal",
+                                      "b": "true"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 22,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {
+                                    "handleErrors": true,
+                                    "useNewZLibDeCompress": true
+                                  },
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "shareCookies": false,
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "timeout": 10,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"urgent_call\",\"detail\":\"urgent_call failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 1800,
+                                      "name": "Alert S6: urgent_call"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 23,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": 3,
+                                    "interval": 15
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3300,
+                                      "y": 1800
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 27,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {
+                                "handleErrors": true,
+                                "useNewZLibDeCompress": true
+                              },
+                              "mapper": {
                                 "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads",
                                 "serializeUrl": false,
                                 "method": "post",
@@ -978,13 +1091,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 1600,
+                                  "y": 2000,
                                   "name": "Log lead to Airtable"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 22,
+                                  "id": 25,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1013,13 +1126,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 1800,
+                                      "y": 2200,
                                       "name": "Alert S6: airtable_log"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 23,
+                                  "id": 26,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1031,7 +1144,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 1800
+                                      "y": 2200
                                     }
                                   }
                                 }
@@ -1046,7 +1159,7 @@
                 {
                   "flow": [
                     {
-                      "id": 26,
+                      "id": 29,
                       "module": "util:SetVariables",
                       "version": 1,
                       "parameters": {},
@@ -1142,7 +1255,7 @@
                       }
                     },
                     {
-                      "id": 43,
+                      "id": 49,
                       "module": "builtin:BasicRouter",
                       "version": 1,
                       "parameters": {},
@@ -1158,7 +1271,7 @@
                         {
                           "flow": [
                             {
-                              "id": 27,
+                              "id": 30,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1193,7 +1306,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 66,
+                                  "id": 75,
                                   "module": "builtin:Ignore",
                                   "version": 1,
                                   "parameters": {},
@@ -1212,7 +1325,7 @@
                         {
                           "flow": [
                             {
-                              "id": 30,
+                              "id": 33,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1247,7 +1360,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "{{26.sms}} - {{4.business}}. Reply STOP to opt out."
+                                    "value": "{{29.sms}} - {{4.business}}. Reply STOP to opt out."
                                   }
                                 ]
                               },
@@ -1272,7 +1385,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 28,
+                                  "id": 31,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1307,7 +1420,7 @@
                                   }
                                 },
                                 {
-                                  "id": 29,
+                                  "id": 32,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1330,7 +1443,7 @@
                         {
                           "flow": [
                             {
-                              "id": 33,
+                              "id": 36,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1358,7 +1471,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{26.email_subject}}\",\"text\":\"{{26.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{26.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
+                                "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{29.email_subject}}\",\"text\":\"{{29.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{29.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
                               },
                               "metadata": {
                                 "designer": {
@@ -1380,7 +1493,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 31,
+                                  "id": 34,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1415,7 +1528,7 @@
                                   }
                                 },
                                 {
-                                  "id": 32,
+                                  "id": 35,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1438,7 +1551,7 @@
                         {
                           "flow": [
                             {
-                              "id": 36,
+                              "id": 39,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1473,7 +1586,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "NEW LEAD ({{26.score}}/100 {{26.urgency}}) {{1.name}} {{1.phone}} | {{26.service_type}} | ZIP {{1.zip}} | {{26.summary}} | Reply 1=booked 2=no answer 3=not a fit"
+                                    "value": "NEW LEAD ({{29.score}}/100 {{29.urgency}}) {{1.name}} {{1.phone}} | {{29.service_type}} | ZIP {{1.zip}} | {{29.summary}} | Reply 1=booked 2=no answer 3=not a fit"
                                   }
                                 ]
                               },
@@ -1497,7 +1610,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 34,
+                                  "id": 37,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1532,7 +1645,7 @@
                                   }
                                 },
                                 {
-                                  "id": 35,
+                                  "id": 38,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1555,7 +1668,120 @@
                         {
                           "flow": [
                             {
-                              "id": 39,
+                              "id": 42,
+                              "module": "http:ActionSendData",
+                              "version": 3,
+                              "parameters": {
+                                "handleErrors": true,
+                                "useNewZLibDeCompress": true
+                              },
+                              "mapper": {
+                                "url": "https://api.resend.com/emails",
+                                "serializeUrl": false,
+                                "method": "post",
+                                "headers": [
+                                  {
+                                    "name": "Authorization",
+                                    "value": "Bearer {{2.resend_key}}"
+                                  }
+                                ],
+                                "qs": [],
+                                "parseResponse": true,
+                                "shareCookies": false,
+                                "rejectUnauthorized": true,
+                                "followRedirect": true,
+                                "useQuerystring": false,
+                                "gzip": true,
+                                "useMtls": false,
+                                "followAllRedirects": false,
+                                "bodyType": "raw",
+                                "contentType": "application/json",
+                                "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{4.owner_email}}\"],\"reply_to\":\"{{ifempty(1.email;4.owner_email)}}\",\"subject\":\"New lead: {{1.name}} ({{29.score}}/100 {{29.urgency}})\",\"text\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{29.service_type}}. Score {{29.score}}/100, {{29.urgency}}. {{29.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\",\"html\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{29.service_type}}. Score {{29.score}}/100, {{29.urgency}}. {{29.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\"}"
+                              },
+                              "metadata": {
+                                "designer": {
+                                  "x": 3000,
+                                  "y": 2000,
+                                  "name": "Email to contractor"
+                                }
+                              },
+                              "filter": {
+                                "name": "Contractor email set, not the health check",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{4.owner_email}}",
+                                      "o": "exist"
+                                    },
+                                    {
+                                      "a": "{{1.client_id}}",
+                                      "o": "text:notequal",
+                                      "b": "leadlock-health"
+                                    }
+                                  ]
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 40,
+                                  "module": "http:ActionSendData",
+                                  "version": 3,
+                                  "parameters": {
+                                    "handleErrors": true,
+                                    "useNewZLibDeCompress": true
+                                  },
+                                  "mapper": {
+                                    "url": "{{2.error_alert_url}}",
+                                    "serializeUrl": false,
+                                    "method": "post",
+                                    "headers": [],
+                                    "qs": [],
+                                    "parseResponse": true,
+                                    "shareCookies": false,
+                                    "rejectUnauthorized": true,
+                                    "followRedirect": true,
+                                    "useQuerystring": false,
+                                    "gzip": true,
+                                    "useMtls": false,
+                                    "followAllRedirects": false,
+                                    "timeout": 10,
+                                    "bodyType": "raw",
+                                    "contentType": "application/json",
+                                    "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_email\",\"detail\":\"contractor_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3000,
+                                      "y": 2200,
+                                      "name": "Alert S6: contractor_email"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 41,
+                                  "module": "builtin:Break",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {
+                                    "retry": true,
+                                    "count": 3,
+                                    "interval": 15
+                                  },
+                                  "metadata": {
+                                    "designer": {
+                                      "x": 3300,
+                                      "y": 2200
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 45,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1590,14 +1816,14 @@
                                   },
                                   {
                                     "key": "Twiml",
-                                    "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{26.service_type}}. Check your text messages now.</Say></Response>"
+                                    "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{29.service_type}}. Check your text messages now.</Say></Response>"
                                   }
                                 ]
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2000,
+                                  "y": 2400,
                                   "name": "Urgent call to contractor"
                                 }
                               },
@@ -1606,7 +1832,7 @@
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{26.score}}",
+                                      "a": "{{29.score}}",
                                       "o": "number:greater",
                                       "b": "75"
                                     },
@@ -1620,7 +1846,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 37,
+                                  "id": 43,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1649,13 +1875,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 2200,
+                                      "y": 2600,
                                       "name": "Alert S6: urgent_call"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 38,
+                                  "id": 44,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1667,7 +1893,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 2200
+                                      "y": 2600
                                     }
                                   }
                                 }
@@ -1678,7 +1904,7 @@
                         {
                           "flow": [
                             {
-                              "id": 42,
+                              "id": 48,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1706,18 +1932,18 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{26.urgency}}\",\"service_type\":\"{{26.service_type}}\",\"contractor_summary\":\"{{26.summary}}\",\"sms_text\":\"{{26.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{26.email_subject}}\",\"ai_used\":\"{{26.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{26.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
+                                "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{29.urgency}}\",\"service_type\":\"{{29.service_type}}\",\"contractor_summary\":\"{{29.summary}}\",\"sms_text\":\"{{29.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{29.email_subject}}\",\"ai_used\":\"{{29.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{29.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Log lead to Airtable"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 40,
+                                  "id": 46,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1746,13 +1972,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: airtable_log"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 41,
+                                  "id": 47,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1764,7 +1990,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
@@ -1783,7 +2009,7 @@
         {
           "flow": [
             {
-              "id": 45,
+              "id": 51,
               "module": "util:SetVariables",
               "version": 1,
               "parameters": {},
@@ -1851,7 +2077,7 @@
               }
             },
             {
-              "id": 62,
+              "id": 71,
               "module": "builtin:BasicRouter",
               "version": 1,
               "parameters": {},
@@ -1867,7 +2093,7 @@
                 {
                   "flow": [
                     {
-                      "id": 46,
+                      "id": 52,
                       "module": "http:ActionSendData",
                       "version": 3,
                       "parameters": {
@@ -1902,7 +2128,7 @@
                       },
                       "onerror": [
                         {
-                          "id": 67,
+                          "id": 76,
                           "module": "builtin:Ignore",
                           "version": 1,
                           "parameters": {},
@@ -1911,232 +2137,6 @@
                             "designer": {
                               "x": 2400,
                               "y": 600
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "flow": [
-                    {
-                      "id": 49,
-                      "module": "http:ActionSendData",
-                      "version": 3,
-                      "parameters": {
-                        "handleErrors": true,
-                        "useNewZLibDeCompress": true
-                      },
-                      "mapper": {
-                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
-                        "serializeUrl": false,
-                        "method": "post",
-                        "headers": [],
-                        "qs": [],
-                        "parseResponse": true,
-                        "shareCookies": false,
-                        "rejectUnauthorized": true,
-                        "followRedirect": true,
-                        "useQuerystring": false,
-                        "gzip": true,
-                        "useMtls": false,
-                        "followAllRedirects": false,
-                        "authUser": "{{2.twilio_api_key}}",
-                        "authPass": "{{2.twilio_api_secret}}",
-                        "bodyType": "x_www_form_urlencoded",
-                        "formFields": [
-                          {
-                            "key": "To",
-                            "value": "{{1.phone}}"
-                          },
-                          {
-                            "key": "From",
-                            "value": "{{4.twilio_from}}"
-                          },
-                          {
-                            "key": "Body",
-                            "value": "{{45.sms}} - {{4.business}}. Reply STOP to opt out."
-                          }
-                        ]
-                      },
-                      "metadata": {
-                        "designer": {
-                          "x": 2400,
-                          "y": 800,
-                          "name": "SMS to lead"
-                        }
-                      },
-                      "filter": {
-                        "name": "Lead can get SMS",
-                        "conditions": [
-                          [
-                            {
-                              "a": "{{1.sms_ok}}",
-                              "o": "text:equal",
-                              "b": "true"
-                            }
-                          ]
-                        ]
-                      },
-                      "onerror": [
-                        {
-                          "id": 47,
-                          "module": "http:ActionSendData",
-                          "version": 3,
-                          "parameters": {
-                            "handleErrors": true,
-                            "useNewZLibDeCompress": true
-                          },
-                          "mapper": {
-                            "url": "{{2.error_alert_url}}",
-                            "serializeUrl": false,
-                            "method": "post",
-                            "headers": [],
-                            "qs": [],
-                            "parseResponse": true,
-                            "shareCookies": false,
-                            "rejectUnauthorized": true,
-                            "followRedirect": true,
-                            "useQuerystring": false,
-                            "gzip": true,
-                            "useMtls": false,
-                            "followAllRedirects": false,
-                            "timeout": 10,
-                            "bodyType": "raw",
-                            "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
-                          },
-                          "metadata": {
-                            "designer": {
-                              "x": 2400,
-                              "y": 1000,
-                              "name": "Alert S6: lead_sms"
-                            }
-                          }
-                        },
-                        {
-                          "id": 48,
-                          "module": "builtin:Break",
-                          "version": 1,
-                          "parameters": {},
-                          "mapper": {
-                            "retry": true,
-                            "count": 3,
-                            "interval": 15
-                          },
-                          "metadata": {
-                            "designer": {
-                              "x": 2700,
-                              "y": 1000
-                            }
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "flow": [
-                    {
-                      "id": 52,
-                      "module": "http:ActionSendData",
-                      "version": 3,
-                      "parameters": {
-                        "handleErrors": true,
-                        "useNewZLibDeCompress": true
-                      },
-                      "mapper": {
-                        "url": "https://api.resend.com/emails",
-                        "serializeUrl": false,
-                        "method": "post",
-                        "headers": [
-                          {
-                            "name": "Authorization",
-                            "value": "Bearer {{2.resend_key}}"
-                          }
-                        ],
-                        "qs": [],
-                        "parseResponse": true,
-                        "shareCookies": false,
-                        "rejectUnauthorized": true,
-                        "followRedirect": true,
-                        "useQuerystring": false,
-                        "gzip": true,
-                        "useMtls": false,
-                        "followAllRedirects": false,
-                        "bodyType": "raw",
-                        "contentType": "application/json",
-                        "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{45.email_subject}}\",\"text\":\"{{45.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{45.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
-                      },
-                      "metadata": {
-                        "designer": {
-                          "x": 2400,
-                          "y": 1200,
-                          "name": "Email to lead"
-                        }
-                      },
-                      "filter": {
-                        "name": "Lead has email",
-                        "conditions": [
-                          [
-                            {
-                              "a": "{{1.email}}",
-                              "o": "exist"
-                            }
-                          ]
-                        ]
-                      },
-                      "onerror": [
-                        {
-                          "id": 50,
-                          "module": "http:ActionSendData",
-                          "version": 3,
-                          "parameters": {
-                            "handleErrors": true,
-                            "useNewZLibDeCompress": true
-                          },
-                          "mapper": {
-                            "url": "{{2.error_alert_url}}",
-                            "serializeUrl": false,
-                            "method": "post",
-                            "headers": [],
-                            "qs": [],
-                            "parseResponse": true,
-                            "shareCookies": false,
-                            "rejectUnauthorized": true,
-                            "followRedirect": true,
-                            "useQuerystring": false,
-                            "gzip": true,
-                            "useMtls": false,
-                            "followAllRedirects": false,
-                            "timeout": 10,
-                            "bodyType": "raw",
-                            "contentType": "application/json",
-                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
-                          },
-                          "metadata": {
-                            "designer": {
-                              "x": 2400,
-                              "y": 1400,
-                              "name": "Alert S6: lead_email"
-                            }
-                          }
-                        },
-                        {
-                          "id": 51,
-                          "module": "builtin:Break",
-                          "version": 1,
-                          "parameters": {},
-                          "mapper": {
-                            "retry": true,
-                            "count": 3,
-                            "interval": 15
-                          },
-                          "metadata": {
-                            "designer": {
-                              "x": 2700,
-                              "y": 1400
                             }
                           }
                         }
@@ -2174,6 +2174,232 @@
                         "formFields": [
                           {
                             "key": "To",
+                            "value": "{{1.phone}}"
+                          },
+                          {
+                            "key": "From",
+                            "value": "{{4.twilio_from}}"
+                          },
+                          {
+                            "key": "Body",
+                            "value": "{{51.sms}} - {{4.business}}. Reply STOP to opt out."
+                          }
+                        ]
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": 800,
+                          "name": "SMS to lead"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead can get SMS",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{1.sms_ok}}",
+                              "o": "text:equal",
+                              "b": "true"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 53,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "shareCookies": false,
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "timeout": 10,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_sms\",\"detail\":\"lead_sms failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 1000,
+                              "name": "Alert S6: lead_sms"
+                            }
+                          }
+                        },
+                        {
+                          "id": 54,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": 3,
+                            "interval": 15
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 1000
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 58,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
+                      "mapper": {
+                        "url": "https://api.resend.com/emails",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.resend_key}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "shareCookies": false,
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"from\":\"\\\"{{4.business}}\\\" <{{4.from_email}}>\",\"to\":[\"{{1.email}}\"],\"reply_to\":\"{{4.owner_email}}\",\"subject\":\"{{51.email_subject}}\",\"text\":\"{{51.email_body}}\",\"html\":\"<!doctype html><html><body style=\\\"margin:0;padding:0;background:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a\\\"><table role=\\\"presentation\\\" width=\\\"100%\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"background:#f3f5f7;padding:24px 0\\\"><tr><td align=\\\"center\\\"><table role=\\\"presentation\\\" width=\\\"560\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\" style=\\\"max-width:560px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden\\\"><tr><td style=\\\"background:#1c2b3a;color:#ffffff;padding:18px 24px;font-size:20px;font-weight:bold\\\">{{4.business}}</td></tr><tr><td style=\\\"padding:24px;font-size:15px;line-height:1.6\\\">{{51.email_body}}</td></tr><tr><td style=\\\"padding:0 24px 24px\\\"><table role=\\\"presentation\\\" cellpadding=\\\"0\\\" cellspacing=\\\"0\\\"><tr><td style=\\\"background:#c8732a;border-radius:6px;padding:12px 20px;color:#ffffff;font-weight:bold;font-size:15px\\\">Call us: {{4.booking_phone}}</td></tr></table></td></tr><tr><td style=\\\"padding:16px 24px;border-top:1px solid #e3e8ec;font-size:12px;color:#6b7e8f\\\">You are receiving this because you requested service from {{4.business}}. Reply to this email to reach the team.</td></tr></table></td></tr></table></body></html>\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": 1200,
+                          "name": "Email to lead"
+                        }
+                      },
+                      "filter": {
+                        "name": "Lead has email",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{1.email}}",
+                              "o": "exist"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 56,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "shareCookies": false,
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "timeout": 10,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"lead_email\",\"detail\":\"lead_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 1400,
+                              "name": "Alert S6: lead_email"
+                            }
+                          }
+                        },
+                        {
+                          "id": 57,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": 3,
+                            "interval": 15
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 1400
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 61,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
+                      "mapper": {
+                        "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages.json",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [],
+                        "qs": [],
+                        "parseResponse": true,
+                        "shareCookies": false,
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "authUser": "{{2.twilio_api_key}}",
+                        "authPass": "{{2.twilio_api_secret}}",
+                        "bodyType": "x_www_form_urlencoded",
+                        "formFields": [
+                          {
+                            "key": "To",
                             "value": "{{4.alert_phone}}"
                           },
                           {
@@ -2182,7 +2408,7 @@
                           },
                           {
                             "key": "Body",
-                            "value": "NEW LEAD ({{45.score}}/100 {{45.urgency}}) {{1.name}} {{1.phone}} | {{45.service_type}} | ZIP {{1.zip}} | {{45.summary}} | Reply 1=booked 2=no answer 3=not a fit"
+                            "value": "NEW LEAD ({{51.score}}/100 {{51.urgency}}) {{1.name}} {{1.phone}} | {{51.service_type}} | ZIP {{1.zip}} | {{51.summary}} | Reply 1=booked 2=no answer 3=not a fit"
                           }
                         ]
                       },
@@ -2206,7 +2432,7 @@
                       },
                       "onerror": [
                         {
-                          "id": 53,
+                          "id": 59,
                           "module": "http:ActionSendData",
                           "version": 3,
                           "parameters": {
@@ -2241,7 +2467,7 @@
                           }
                         },
                         {
-                          "id": 54,
+                          "id": 60,
                           "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
@@ -2264,7 +2490,120 @@
                 {
                   "flow": [
                     {
-                      "id": 58,
+                      "id": 64,
+                      "module": "http:ActionSendData",
+                      "version": 3,
+                      "parameters": {
+                        "handleErrors": true,
+                        "useNewZLibDeCompress": true
+                      },
+                      "mapper": {
+                        "url": "https://api.resend.com/emails",
+                        "serializeUrl": false,
+                        "method": "post",
+                        "headers": [
+                          {
+                            "name": "Authorization",
+                            "value": "Bearer {{2.resend_key}}"
+                          }
+                        ],
+                        "qs": [],
+                        "parseResponse": true,
+                        "shareCookies": false,
+                        "rejectUnauthorized": true,
+                        "followRedirect": true,
+                        "useQuerystring": false,
+                        "gzip": true,
+                        "useMtls": false,
+                        "followAllRedirects": false,
+                        "bodyType": "raw",
+                        "contentType": "application/json",
+                        "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{4.owner_email}}\"],\"reply_to\":\"{{ifempty(1.email;4.owner_email)}}\",\"subject\":\"New lead: {{1.name}} ({{51.score}}/100 {{51.urgency}})\",\"text\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{51.service_type}}. Score {{51.score}}/100, {{51.urgency}}. {{51.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\",\"html\":\"New lead for {{4.business}}. {{1.name}}, phone {{1.phone}}, email {{1.email}}, ZIP {{1.zip}}. Job: {{51.service_type}}. Score {{51.score}}/100, {{51.urgency}}. {{51.summary}} Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3 (not a fit) to your LeadLock number to log it.\"}"
+                      },
+                      "metadata": {
+                        "designer": {
+                          "x": 2400,
+                          "y": 2000,
+                          "name": "Email to contractor"
+                        }
+                      },
+                      "filter": {
+                        "name": "Contractor email set, not the health check",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{4.owner_email}}",
+                              "o": "exist"
+                            },
+                            {
+                              "a": "{{1.client_id}}",
+                              "o": "text:notequal",
+                              "b": "leadlock-health"
+                            }
+                          ]
+                        ]
+                      },
+                      "onerror": [
+                        {
+                          "id": 62,
+                          "module": "http:ActionSendData",
+                          "version": 3,
+                          "parameters": {
+                            "handleErrors": true,
+                            "useNewZLibDeCompress": true
+                          },
+                          "mapper": {
+                            "url": "{{2.error_alert_url}}",
+                            "serializeUrl": false,
+                            "method": "post",
+                            "headers": [],
+                            "qs": [],
+                            "parseResponse": true,
+                            "shareCookies": false,
+                            "rejectUnauthorized": true,
+                            "followRedirect": true,
+                            "useQuerystring": false,
+                            "gzip": true,
+                            "useMtls": false,
+                            "followAllRedirects": false,
+                            "timeout": 10,
+                            "bodyType": "raw",
+                            "contentType": "application/json",
+                            "data": "{\"auth\":\"{{2.internal_key}}\",\"scenario\":\"S3\",\"step\":\"contractor_email\",\"detail\":\"contractor_email failed; Make will retry it automatically up to 3 times\",\"lead_email\":\"{{1.email}}\",\"lead_phone\":\"{{1.phone}}\",\"client_id\":\"{{1.client_id}}\"}"
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2400,
+                              "y": 2200,
+                              "name": "Alert S6: contractor_email"
+                            }
+                          }
+                        },
+                        {
+                          "id": 63,
+                          "module": "builtin:Break",
+                          "version": 1,
+                          "parameters": {},
+                          "mapper": {
+                            "retry": true,
+                            "count": 3,
+                            "interval": 15
+                          },
+                          "metadata": {
+                            "designer": {
+                              "x": 2700,
+                              "y": 2200
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 67,
                       "module": "http:ActionSendData",
                       "version": 3,
                       "parameters": {
@@ -2299,14 +2638,14 @@
                           },
                           {
                             "key": "Twiml",
-                            "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{45.service_type}}. Check your text messages now.</Say></Response>"
+                            "value": "<Response><Say>Urgent new lead for {{4.business}}. {{1.name}}. {{51.service_type}}. Check your text messages now.</Say></Response>"
                           }
                         ]
                       },
                       "metadata": {
                         "designer": {
                           "x": 2400,
-                          "y": 2000,
+                          "y": 2400,
                           "name": "Urgent call to contractor"
                         }
                       },
@@ -2315,7 +2654,7 @@
                         "conditions": [
                           [
                             {
-                              "a": "{{45.score}}",
+                              "a": "{{51.score}}",
                               "o": "number:greater",
                               "b": "75"
                             },
@@ -2329,7 +2668,7 @@
                       },
                       "onerror": [
                         {
-                          "id": 56,
+                          "id": 65,
                           "module": "http:ActionSendData",
                           "version": 3,
                           "parameters": {
@@ -2358,13 +2697,13 @@
                           "metadata": {
                             "designer": {
                               "x": 2400,
-                              "y": 2200,
+                              "y": 2600,
                               "name": "Alert S6: urgent_call"
                             }
                           }
                         },
                         {
-                          "id": 57,
+                          "id": 66,
                           "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
@@ -2376,7 +2715,7 @@
                           "metadata": {
                             "designer": {
                               "x": 2700,
-                              "y": 2200
+                              "y": 2600
                             }
                           }
                         }
@@ -2387,7 +2726,7 @@
                 {
                   "flow": [
                     {
-                      "id": 61,
+                      "id": 70,
                       "module": "http:ActionSendData",
                       "version": 3,
                       "parameters": {
@@ -2415,18 +2754,18 @@
                         "followAllRedirects": false,
                         "bodyType": "raw",
                         "contentType": "application/json",
-                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{45.urgency}}\",\"service_type\":\"{{45.service_type}}\",\"contractor_summary\":\"{{45.summary}}\",\"sms_text\":\"{{45.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{45.email_subject}}\",\"ai_used\":\"{{45.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{45.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
+                        "data": "{\"typecast\":true,\"records\":[{\"fields\":{\"name\":\"{{1.name}}\",\"phone\":\"{{1.phone}}\",\"email\":\"{{1.email}}\",\"service\":\"{{1.service}}\",\"message\":\"{{1.message}}\",\"zip\":\"{{1.zip}}\",\"source\":\"{{1.source}}\",\"campaign\":\"{{1.campaign}}\",\"client_id\":\"{{1.client_id}}\",\"business_name\":\"{{4.business}}\",\"twilio_from\":\"{{4.twilio_from}}\",\"owner_phone\":\"{{4.owner_phone}}\",\"owner_email\":\"{{4.owner_email}}\",\"from_email\":\"{{4.from_email}}\",\"booking_phone\":\"{{4.booking_phone}}\",\"timezone\":\"{{4.timezone}}\",\"status\":\"Contacted\",\"urgency\":\"{{51.urgency}}\",\"service_type\":\"{{51.service_type}}\",\"contractor_summary\":\"{{51.summary}}\",\"sms_text\":\"{{51.sms}} - {{4.business}}. Reply STOP to opt out.\",\"email_subject\":\"{{51.email_subject}}\",\"ai_used\":\"{{51.ai_used}}\",\"sms_ok\":\"{{1.sms_ok}}\",\"consent_text\":\"{{1.consent_text}}\",\"consent_at\":\"{{now}}\",\"dedupe_key\":\"{{1.dedupe_key}}\",\"received_at\":\"{{1.received_at}}\",\"logged_at\":\"{{now}}\",\"followup_enabled\":\"{{3.data.fields.followup_enabled}}\",\"lead_score\":{{51.score}},\"follow_up_count\":0,\"client\":[\"{{1.client_record_id}}\"]}}]}"
                       },
                       "metadata": {
                         "designer": {
                           "x": 2400,
-                          "y": 2400,
+                          "y": 2800,
                           "name": "Log lead to Airtable"
                         }
                       },
                       "onerror": [
                         {
-                          "id": 59,
+                          "id": 68,
                           "module": "http:ActionSendData",
                           "version": 3,
                           "parameters": {
@@ -2455,13 +2794,13 @@
                           "metadata": {
                             "designer": {
                               "x": 2400,
-                              "y": 2600,
+                              "y": 3000,
                               "name": "Alert S6: airtable_log"
                             }
                           }
                         },
                         {
-                          "id": 60,
+                          "id": 69,
                           "module": "builtin:Break",
                           "version": 1,
                           "parameters": {},
@@ -2473,7 +2812,7 @@
                           "metadata": {
                             "designer": {
                               "x": 2700,
-                              "y": 2600
+                              "y": 3000
                             }
                           }
                         }

@@ -599,7 +599,7 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
    - S4 back to hourly;
    - Make capacity under 90% with them added.
 
-   Then tick its manual checklist: Airtable Team plan, Twilio auto-recharge, Anthropic auto-reload, signed agreement, consent wording on their form, one test lead from their form. Until A2P is approved, run them email-only and don't bill them as live.
+   Then tick its manual checklist: Airtable Team plan, Twilio auto-recharge, Anthropic auto-reload, signed agreement, consent wording on their form, one test lead from their form. Until A2P is approved, run them email-only and don't bill them as live. In that time leads with an email get the email reply, and the contractor gets every new-lead alert by email at `owner_email`.
    Clients never get access to Airtable: they see each lead in their instant alert and get the Monday report.
 
 ## Optional per client

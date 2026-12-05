@@ -584,6 +584,12 @@ def process_lead():
                      + m("1.name") + " " + m("1.phone") + " | " + m(f"{V}.service_type")
                      + " | ZIP " + m("1.zip") + " | " + m(f"{V}.summary")
                      + " | Reply 1=booked 2=no answer 3=not a fit")
+        owner_email_text = ("New lead for " + m(f"{X}.business") + ". " + m("1.name") + ", phone "
+                            + m("1.phone") + ", email " + m("1.email") + ", ZIP " + m("1.zip")
+                            + ". Job: " + m(f"{V}.service_type") + ". Score " + m(f"{V}.score")
+                            + "/100, " + m(f"{V}.urgency") + ". " + m(f"{V}.summary")
+                            + " Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3"
+                            " (not a fit) to your LeadLock number to log it.")
         lead_fields = {
             "name": m("1.name"), "phone": m("1.phone"), "email": m("1.email"),
             "service": m("1.service"), "message": m("1.message"), "zip": m("1.zip"),
@@ -623,6 +629,18 @@ def process_lead():
                       {"To": m(f"{X}.alert_phone"), "From": m(f"{X}.twilio_from"), "Body": owner_sms},
                       filter=filt("Contractor phone set", [cond(m(f"{X}.alert_phone"), "exist")]),
                       onerror=b.on_fail(CFG, "S3", "contractor_sms", **who))],
+            # Email copy of the alert. Covers the weeks before a client's texting registration is
+            # approved (texts from their number can't go out yet) and any Twilio outage.
+            [b.resend("Email to contractor", CFG, to=m(f"{X}.owner_email"), to_name=m(f"{X}.business"),
+                      from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                      reply_to=m(f"ifempty(1.email;{X}.owner_email)"),
+                      subject="New lead: " + m("1.name") + " (" + m(f"{V}.score") + "/100 "
+                              + m(f"{V}.urgency") + ")",
+                      text=owner_email_text, html=owner_email_text,
+                      filter=filt("Contractor email set, not the health check",
+                                  [cond(m(f"{X}.owner_email"), "exist"),
+                                   cond(m("1.client_id"), "text:notequal", "leadlock-health")]),
+                      onerror=b.on_fail(CFG, "S3", "contractor_email", **who))],
             [b.twilio("Urgent call to contractor", CFG, "Calls",
                       {"To": m(f"{X}.alert_phone"), "From": m(f"{X}.twilio_from"),
                        "Twiml": "<Response><Say>Urgent new lead for " + m(f"{X}.business") + ". "
