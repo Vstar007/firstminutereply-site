@@ -605,7 +605,7 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
 ## Optional per client
 
 ### Other trades (roofing, electrical and more)
-Fill the four trade profile fields on their Clients row from [templates/trade-profiles.md](templates/trade-profiles.md). Their website page is already live: firstminutereply.com/roofing, /electrical, /garage-doors, /water-damage, /pest-control. Rebuild those pages after any homepage change: `python scripts/build_trade_pages.py`.
+Fill the four trade profile fields on their Clients row from [templates/trade-profiles.md](templates/trade-profiles.md). The website covers every trade, so nothing changes there.
 
 ### Angi and Google Local Services leads (S12)
 1. **Google calls:** in their Local Services Ads profile, set the business phone to their LeadLock (Twilio) number. Missed Google calls then get S7's text-back like any other call.
