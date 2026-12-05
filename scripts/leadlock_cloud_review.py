@@ -116,7 +116,7 @@ def status_rows(errors):
             elif amount < 5:
                 st, latest = "BROKEN", f"Balance ${amount:.2f}, under $5"
             elif n_paying:
-                st, latest = "WATCH", f"{n_paying} paying client(s): upgrade Airtable, turn on auto-recharge, S4 hourly"
+                st, latest = "WATCH", f"{n_paying} paying client(s): upgrade Airtable, turn on auto-recharge, S4 hourly, make the site repo private (GitHub Pro first)"
             else:
                 st, latest = "OK", f"Balance ${amount:.2f}, no paying clients yet"
         elif not got:
@@ -151,7 +151,11 @@ def todo_lines(errors):
     for sec, lvl, chk, det in w.results:
         if lvl == "PASS":
             continue
-        fix = next((f for keys, f in TODO if any(chk.startswith(k) for k in keys)), "Bring it to the LeadLock setup session.")
+        if "could not read (HTTP 40" in det:
+            fix = ("The monitor's key can't read this, so the check couldn't run. LeadLock itself is not affected. "
+                   "Fix the key's value or permissions (automation/leadlock/monitor/README.md).")
+        else:
+            fix = next((f for keys, f in TODO if any(chk.startswith(k) for k in keys)), "Bring it to the LeadLock setup session.")
         out.append(f"{STATUS[lvl]}: {chk}. {fix}")
     out += [f"BROKEN: {e}" for e in errors.values()]
     return out or ["Nothing to do."]

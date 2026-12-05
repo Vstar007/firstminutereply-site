@@ -116,6 +116,14 @@ def make(path):
     return v.call(MAKE + path, headers={"Authorization": f"Token {tok}", "User-Agent": "leadlock-watch/1.0"})
 
 
+KEY_HINT = "the key this check uses can't read it (wrong value or missing permission)"
+
+
+def why(st):
+    """Plain reason for a failed read, so a key problem isn't mistaken for a LeadLock problem."""
+    return f"could not read (HTTP {st}): " + (KEY_HINT if st in (401, 403, 404) else "service error, retry later")
+
+
 def cached(key, fn):
     if key not in _cache:
         _cache[key] = fn()
@@ -171,6 +179,7 @@ def airtable_all(table, formula=None, fields=None):
     while True:
         q = params + ([("offset", offset)] if offset else [])
         st, d = v.airtable_get(table + "?" + urllib.parse.urlencode(q))
+        _cache["airtable_status"] = st
         if st != 200:
             return None
         rows += d.get("records", [])
@@ -268,7 +277,7 @@ def ops():
     cl = cached("clients", clients)
     leads = cached("leads", recent_leads)
     if cl is None or leads is None:
-        add(S, "FAIL", "Airtable", "could not read Clients/Leads")
+        add(S, "FAIL", "Airtable", "Clients/Leads " + why(_cache.get("airtable_status")))
         return
     by_client = {c["fields"].get("client_id"): c for c in cl}
 
@@ -538,7 +547,8 @@ def security():
     at = vals.get("airtable") or v.os.environ.get("AIRTABLE_TOKEN")
     st, data = v.call("https://api.airtable.com/v0/meta/bases", headers={"Authorization": f"Bearer {at}"})
     nb = len(data.get("bases", [])) if st == 200 else -1
-    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the LeadLock base" + tag, f"{nb} base(s)")
+    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the LeadLock base" + tag,
+        f"{nb} base(s)" if st == 200 else why(st))
 
     # Make.
     st, d = make(f"/hooks?teamId={TEAM}")
@@ -587,15 +597,15 @@ def security():
             elif "token=" not in query:   # S5/S7 reject calls without this shared token
                 wrong.append(f"{mask(n['phone_number'])} {what} webhook has no secret token")
     add(S, "FAIL" if wrong or st != 200 else "PASS", "Twilio numbers point only at LeadLock (S5 texts, S7 calls)",
-        "; ".join(wrong) if wrong else f"{len(d.get('incoming_phone_numbers', []))} number(s) ok")
+        "; ".join(wrong) if wrong else (f"{len(d.get('incoming_phone_numbers', []))} number(s) ok" if st == 200 else why(st)))
     st, d = v.call("https://voice.twilio.com/v1/DialingPermissions/Countries?LowRiskNumbersEnabled=true&PageSize=300", headers=hdr)
     countries = {c["iso_code"] for c in d.get("content", [])} if st == 200 else None
     add(S, "PASS" if countries is not None and countries <= {"US", "CA"} else "FAIL", "Outbound calls limited to US/Canada",
-        ", ".join(sorted(countries)) if countries is not None else "could not read")
+        ", ".join(sorted(countries)) if countries is not None else why(st))
     st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Usage/Triggers.json", headers=hdr)
     trig = [t for t in d.get("usage_triggers", []) if t["usage_category"] == "totalprice"] if st == 200 else []
     add(S, "PASS" if trig else "FAIL", "Twilio daily spending alarm",
-        f"{trig[0]['friendly_name']}" if trig else "missing: someone could run up charges unnoticed")
+        f"{trig[0]['friendly_name']}" if trig else ("missing: someone could run up charges unnoticed" if st == 200 else why(st)))
 
     # Per-client isolation and consent.
     by_rec = {c["id"]: c["fields"] for c in cl}
@@ -744,6 +754,7 @@ def golive(client_id):
     for line in ("Airtable workspace is on the Team plan (Free stops at 1,000 calls / 1,000 records)",
                  "Twilio auto-recharge is ON (Console > Billing)",
                  "Anthropic auto-reload is ON or credit is at least $10",
+                 "Website repo is private: GitHub Pro on, monitor has a read-only site token, then repo set to private, site still loads",
                  "The signed service agreement is on file",
                  "Their website form shows the consent wording from 20 - Client consent kit",
                  "One test lead from THEIR form reached the Google Voice test number and their owner alert"):
