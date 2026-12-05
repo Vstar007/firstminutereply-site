@@ -201,7 +201,7 @@ def recent_leads():
 
 
 def twilio_hdr():
-    sid, key, sec = v.need("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET")
+    sid, key, sec = (x.strip() for x in v.need("TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET"))
     return sid, {"Authorization": "Basic " + base64.b64encode(f"{key}:{sec}".encode()).decode()}
 
 
@@ -212,6 +212,7 @@ def twilio_messages(from_numbers):
         q = urllib.parse.urlencode({"From": num, "PageSize": "500",
                                     "DateSent>": (NOW - dt.timedelta(hours=24)).date().isoformat()})
         st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json?{q}", headers=hdr)
+        _cache["twilio_status"] = st
         if st != 200:
             return None
         for m_ in d.get("messages", []):
@@ -290,8 +291,10 @@ def ops():
     problem = [x for x in msgs or [] if str(x.get("body", "")).startswith("LeadLock daily check")]
     add(S, "PASS" if s11 and msgs is not None and not problem else "FAIL",
         "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)",
-        "today's test lead passed" if s11 and not problem
-        else ("S11 reported a problem: " + problem[0]["body"][:90] if problem else "S11 did not finish in the last 26 h"))
+        "today's test lead passed" if s11 and msgs is not None and not problem
+        else ("S11 reported a problem: " + problem[0]["body"][:90] if problem
+              else ("S11 finished, but its alert texts couldn't be checked: Twilio " + why(_cache.get("twilio_status"))
+                    if s11 else "S11 did not finish in the last 26 h")))
 
     # Outcomes for real leads.
     real = [r for r in leads if r["fields"].get("client_id") not in ("leadlock-health",)
@@ -350,7 +353,7 @@ def ops():
     # Text delivery.
     msgs = cached("msgs", lambda: twilio_messages(client_numbers(cl)))
     if msgs is None:
-        add(S, "FAIL", "Twilio message log", "could not read")
+        add(S, "FAIL", "Twilio message log", why(_cache.get("twilio_status")))
     else:
         out = [x for x in msgs if str(x.get("direction", "")).startswith("outbound")]
         bad = [x for x in out if x.get("status") in ("failed", "undelivered")]
@@ -363,14 +366,16 @@ def ops():
     st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Balance.json", headers=hdr)
     bal = float(d.get("balance", 0)) if st == 200 else None
     add(S, "FAIL" if bal is None or bal < 5 else ("WARN" if bal < 10 else "PASS"), "Twilio balance",
-        "could not read" if bal is None else f"${bal:.2f}" + (" (texts stop at $0: top up or turn on auto-recharge)"
+        why(st) if bal is None else f"${bal:.2f}" + (" (texts stop at $0: top up or turn on auto-recharge)"
                                                             if bal < 10 else ""))
     st, d = v.call("https://messaging.twilio.com/v1/Services", headers=hdr)
+    a2p_st = st
     verified = False
     for svc in d.get("services", []) if st == 200 else []:
         _, comp = v.call(f"https://messaging.twilio.com/v1/Services/{svc['sid']}/Compliance/Usa2p", headers=hdr)
         verified |= any(c.get("campaign_status") == "VERIFIED" for c in (comp or {}).get("compliance", []))
-    add(S, "PASS" if verified else "FAIL", "Texting registration (A2P)", "VERIFIED" if verified else "not verified")
+    add(S, "PASS" if verified else "FAIL", "Texting registration (A2P)",
+        "VERIFIED" if verified else ("not verified" if a2p_st == 200 else why(a2p_st)))
     if CLOUD:
         # The monitor holds no Anthropic key. The live key is proven by today's S11 test lead (Claude wrote it).
         e2e = next((r for r in results if r[2].startswith("End-to-end test lead")), None)

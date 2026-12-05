@@ -31,6 +31,11 @@ try:
 except Exception:  # Windows without tzdata: close enough for a local dry run
     DENVER = dt.timezone(dt.timedelta(hours=-7))
 
+# A pasted secret can carry a stray space or line break; that alone makes services answer 401.
+for _k in ("MAKE_API_TOKEN", "AIRTABLE_TOKEN", "TWILIO_ACCOUNT_SID", "TWILIO_API_KEY", "TWILIO_API_SECRET",
+           "RESEND_KEY", "OWNER_EMAIL"):
+    if os.environ.get(_k):
+        os.environ[_k] = os.environ[_k].strip()
 os.environ.setdefault("LEADLOCK_CLOUD", "1")
 os.environ.setdefault("LEADLOCK_REPORTS", str(Path.cwd() / "reports"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
