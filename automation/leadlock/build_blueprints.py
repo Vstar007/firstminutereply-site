@@ -782,6 +782,7 @@ def replies():
         "word": m(r'lower(replace(1.Body;"/[^A-Za-z]/g";emptystring))'),
         "code": m(r'substring(replace(1.Body;"/\D/g";emptystring);0;1)'),
         "last4": m(r'substring(replace(1.Body;"/\D/g";emptystring);1;5)'),
+        "digits": m(r'substring(replace(1.Body;"/\D/g";emptystring);0;15)'),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
     client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
@@ -825,18 +826,47 @@ def replies():
                        filt("No lead found", [cond(m(f"length({L}.data.records)"), "number:equal", "0")]))],
         ])
 
+    not_oncall = cond(m("3.word"), "text:notpattern", "^oncall")
     code_ok = cond(m("3.code"), "text:pattern", "^[123]$")
     by_last4 = b.airtable("Find lead by last 4 digits", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({client_id}='" + m(f"{crec}.fields.client_id") + "',RIGHT({phone},4)='"
                            + m("3.last4") + "')",
         "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
-        filter=filt("Code + last 4 digits", [code_ok, cond(m("3.last4"), "text:pattern", r"^\d{4}$")]))
+        filter=filt("Code + last 4 digits", [not_oncall, code_ok, cond(m("3.last4"), "text:pattern", r"^\d{4}$")]))
     latest = b.airtable("Find latest open lead", "get", "/Leads", CFG, qs={
         "filterByFormula": "AND({client_id}='" + m(f"{crec}.fields.client_id")
                            + "',OR({status}='Contacted',{status}='Followed Up',{status}='Replied'))",
         "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
-        filter=filt("Code only", [code_ok, cond(m("3.last4"), "notexist")]))
+        filter=filt("Code only", [not_oncall, code_ok, cond(m("3.last4"), "notexist")]))
     # Routers can't carry a filter, so the contractor branch starts with a tiny step that does.
+    # On-call: the owner texts ONCALL 719 555 0123 (or ONCALL OFF). S3 sends after-hours alerts there.
+    def oncall_routes():
+        new_phone = "+1" + m("if(length(3.digits) = 11; substring(3.digits;1;11); 3.digits)")
+        valid = cond(m("3.digits"), "text:pattern", r"^1?[2-9]\d{9}$")
+        hours = m(f"ifempty({crec}.fields.business_hours;\"not set yet, ask FirstMinuteReply to set them\")")
+
+        def set_oncall(label, value, flt):
+            return b.airtable(label, "patch", "/Clients/" + m(f"{crec}.id"), CFG,
+                              body='{"fields":{"oncall_phone":' + value + '}}', filter=flt,
+                              onerror=b.on_fail(CFG, "S5", "oncall_update", phone=m("3.from")))
+        on = filt("ONCALL + number", [cond(m("3.word"), "text:equal", "oncall"), valid])
+        off = filt("ONCALL OFF", [cond(m("3.word"), "text:equal", "oncalloff")])
+        return [
+            [set_oncall("Set on-call phone", '"' + new_phone + '"', on),
+             owner_sms("Confirm on-call", "On-call phone is now " + new_phone + ". New-lead alerts go there "
+                       "outside your business hours (" + hours + "). Text ONCALL OFF to send them all to you.")],
+            [set_oncall("Clear on-call phone", "null", off),
+             owner_sms("Confirm on-call off", "On-call is off. All new-lead alerts come to this phone.")],
+            [owner_sms("Explain on-call", "To set the on-call phone, text ONCALL and the 10-digit number, "
+                       "e.g. ONCALL 719 555 0123. Text ONCALL OFF to turn it off.",
+                       filt("ONCALL, no valid number",
+                            [cond(m("3.word"), "text:equal", "oncall"),
+                             cond(m("3.digits"), "text:notpattern", r"^1?[2-9]\d{9}$")],
+                            [cond(m("3.word"), "text:pattern", "^oncall"),
+                             cond(m("3.word"), "text:notequal", "oncall"),
+                             cond(m("3.word"), "text:notequal", "oncalloff")]))],
+        ]
+
     enter_owner = b.setvars("Contractor texted", {"mode": "contractor"},
                             filter=filt("Sender is the contractor", [has_client, is_owner]))
     contractor_router = b.router("Contractor command", [
@@ -844,8 +874,10 @@ def replies():
         [latest, apply_code(latest)],
         [owner_sms("Explain the codes",
                    "LeadLock codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your "
-                   "newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142.",
-                   filt("Not a code", [cond(m("3.code"), "text:notpattern", "^[123]$")]))],
+                   "newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142. "
+                   "After-hours alerts: ONCALL and a phone number, or ONCALL OFF.",
+                   filt("Not a code", [not_oncall, cond(m("3.code"), "text:notpattern", "^[123]$")]))],
+        *oncall_routes(),
     ])
 
     # ---------------- lead replies

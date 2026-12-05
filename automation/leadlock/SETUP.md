@@ -589,7 +589,7 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
    5. Facebook connections expire after 60 days: set a reconnect reminder.
 
    *Verify:* Meta's **Lead Ads Testing Tool** lead appears with `source: facebook_ad`.
-6. **Tell them how it works:** the reply codes (`1` booked, `2` no answer, `3` not a fit), and that the Twilio number is their business line for missed-call text-back.
+6. **Tell them how it works:** the reply codes (`1` booked, `2` no answer, `3` not a fit), the on-call code (`ONCALL 7195550123`, `ONCALL OFF`) if they use business hours, and that the Twilio number is their business line for missed-call text-back.
 7. **Go-live gate (required before their first real lead and before billing starts).** Run
    `python scripts/leadlock_watch.py golive --client <their client_id>`. It must print PASS:
    - settings complete;
@@ -616,4 +616,10 @@ Fill the four trade profile fields on their Clients row from [templates/trade-pr
 6. Switch S12 on in Make. Test: forward one old Angi lead email from `lead_inbox` yourself, then check the Leads row (source `angi`) and the contractor's text.
 
 ### On-call after hours
-Set `business_hours` (for example `7-18`) and `oncall_phone`. Outside those hours the new-lead text and urgent call go to the on-call phone. Change `oncall_phone` in Airtable when the on-call tech changes.
+Set `business_hours` (for example `7-18`) and `oncall_phone`. Outside those hours the new-lead text and urgent call go to the on-call phone.
+
+The owner changes it themselves by texting their LeadLock number from the owner phone (`contractor_phone`). No call to you needed:
+- `ONCALL 7195550123` sets the on-call phone. They get a confirmation with their hours.
+- `ONCALL OFF` clears it, so every alert goes to the owner again.
+
+Texts from any other phone are treated as lead replies, so only the owner can change it. You can still edit `oncall_phone` in Airtable.
