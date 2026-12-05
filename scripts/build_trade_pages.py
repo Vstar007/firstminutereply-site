@@ -1,6 +1,6 @@
 """Build one landing page per extra trade from index.html (roofing.html, electrical.html, ...).
 
-The homepage stays HVAC and plumbing. Each trade page is the same page with that trade's wording,
+The homepage covers every trade. Each trade page is the same page with that trade's wording,
 example job value and urgent jobs, and its business type picked in the form. Run it again after any
 change to index.html:  python scripts/build_trade_pages.py
 GitHub Pages serves roofing.html at firstminutereply.com/roofing too.
@@ -56,18 +56,18 @@ def sub(page: str, old: str, new: str) -> str:
 
 def build(slug: str, t: dict, home: str) -> str:
     p, yr = home, t["job"] * 12
-    p = sub(p, f"Instant Lead Replies for {HVAC} in Colorado Springs", f"Instant Lead Replies for {t['title']} in Colorado Springs")
-    p = sub(p, "For HVAC and plumbing contractors in Colorado Springs.", f"For {t['plural']} in Colorado Springs.")
-    p = sub(p, f"For {HVAC} Contractors</p>", f"For {t['eyebrow']}</p>")
-    p = sub(p, "Built for HVAC &amp; plumbing</li>", f"Built for {t['plural']}</li>")
-    p = sub(p, "Say your average HVAC or plumbing job is worth $1,800", f"Say your average {t['job_text']} job is worth ${t['job']:,}")
+    p = sub(p, "Instant Lead Replies for Home Service Contractors in Colorado Springs", f"Instant Lead Replies for {t['title']} in Colorado Springs")
+    p = sub(p, "For home service contractors in Colorado Springs: HVAC, plumbing, roofing, electrical and more.", f"For {t['plural']} in Colorado Springs.")
+    p = sub(p, "For Home Service Contractors</p>", f"For {t['eyebrow']}</p>")
+    p = sub(p, "Built for home service trades</li>", f"Built for {t['plural']}</li>")
+    p = sub(p, "Say your average job is worth $1,800", f"Say your average {t['job_text']} job is worth ${t['job']:,}")
     p = sub(p, "<span>$1,800 avg. job</span>", f"<span>${t['job']:,} avg. job</span>")
     p = sub(p, 'data-target="21600" data-prefix="$" data-suffix="/yr">$21,600/yr',
             f'data-target="{yr}" data-prefix="$" data-suffix="/yr">${yr:,}/yr')
-    p = sub(p, "For HVAC and plumbing, no heat, active leaks and no hot water are flagged first and can ring your phone. A gas smell? The reply tells them to get safe and call 911 first.", t["urgent"])
-    p = sub(p, "A contractor is on a job. A plumber is under a sink. An HVAC tech is driving between calls.", t["worker"])
-    p = sub(p, "to help HVAC and plumbing contractors answer", f"to help {t['plural']} answer")
-    p = sub(p, "web form, Facebook lead and missed call, for HVAC and plumbing contractors.", f"web form, Facebook lead and missed call, for {t['plural']}.")
+    p = sub(p, "No heat, a roof leak, a sparking outlet or a flooded basement is flagged first and can ring your phone. A gas smell? The reply tells them to get safe and call 911 first.", t["urgent"])
+    p = sub(p, "A contractor is on a job. A roofer is up on a roof. An HVAC tech is driving between calls.", t["worker"])
+    p = sub(p, "to help home service contractors answer", f"to help {t['plural']} answer")
+    p = sub(p, "web form, Facebook lead and missed call, for home service contractors.", f"web form, Facebook lead and missed call, for {t['plural']}.")
     p = sub(p, f'<option value="{t["option"]}">', f'<option value="{t["option"]}" selected>')
     p = p.replace('<a href="#top" class="logo">', '<a href="index.html" class="logo">', 1)
     if "\u2014" in p or "\u2013" in p:
