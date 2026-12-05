@@ -2,7 +2,7 @@
 
 LeadLock captures every lead from a contractor's website form or Facebook/Instagram Lead Ads. Within 60 seconds it texts and emails the lead with an AI-written reply. It alerts the contractor (and phones them for urgent jobs), logs everything in Airtable, and sends one follow-up 24 hours later if the lead hasn't replied. It runs on Make.com, with Claude, Twilio, Resend (email) and Airtable.
 
-Setup steps: [SETUP.md](SETUP.md). Data model: [airtable-schema.md](airtable-schema.md). Other trades (roofing, electrical and more): [templates/trade-profiles.md](templates/trade-profiles.md).
+Setup steps: [SETUP.md](SETUP.md). Data model: [airtable-schema.md](airtable-schema.md). Other trades (roofing, electrical and more): [templates/trade-profiles.md](templates/trade-profiles.md). Angi and Google leads: S12 below and [SETUP.md](SETUP.md). Booking into Jobber, Housecall Pro or ServiceTitan: [BOOKING-PLAN.md](BOOKING-PLAN.md).
 
 ## How it flows
 
@@ -32,6 +32,7 @@ Daily ───────────▶ S10 Data Retention (delete old rows) 
 | S6 Error Alert | Internal webhook (secret key) | Logs the problem and texts and emails the system owner | Silent failures. Make also emails you when a scenario errors |
 | S10 Data Retention | Schedule, daily | Deletes Leads older than 18 months and Errors older than 90 days, as the privacy policy promises | Old personal data piles up past the stated retention |
 | S11 Daily Health Check | Schedule, daily 8:00 | Sends a test lead through S3 and confirms it reached Airtable. Counts the last 24h of errors, emails you a daily report (texts you on problems), and texts you when a watched client goes quiet | You stop hearing that the system is healthy. A missing daily email is itself the alarm |
+| S12 Marketplace Lead Emails | Make email address (private). The client's inbox forwards Angi, Google Local Services, Thumbtack and Yelp lead emails to it | Matches the client by `lead_inbox`, accepts only marketplace senders or the client, has Claude pull out the lead, then hands it to S3. The lead gets email (text only if `marketplace_sms` is ticked), the contractor gets the usual text and urgent call. Anything that isn't a lead is emailed to you. Off until a client uses it | Angi and Google leads sit in an inbox for hours |
 
 Owner for all scenarios: the FirstMinuteReply operator (system owner phone/email in the `fmr_config` data store).
 

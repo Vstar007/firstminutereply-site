@@ -601,3 +601,19 @@ Do these steps only after Phase 6 is complete, with the same rule: one at a time
 
    Then tick its manual checklist: Airtable Team plan, Twilio auto-recharge, Anthropic auto-reload, signed agreement, consent wording on their form, one test lead from their form. Until A2P is approved, run them email-only and don't bill them as live.
    Clients never get access to Airtable: they see each lead in their instant alert and get the Monday report.
+
+## Optional per client
+
+### Other trades (roofing, electrical and more)
+Fill the four trade profile fields on their Clients row from [templates/trade-profiles.md](templates/trade-profiles.md). Their website page is already live: firstminutereply.com/roofing, /electrical, /garage-doors, /water-damage, /pest-control. Rebuild those pages after any homepage change: `python scripts/build_trade_pages.py`.
+
+### Angi and Google Local Services leads (S12)
+1. **Google calls:** in their Local Services Ads profile, set the business phone to their LeadLock (Twilio) number. Missed Google calls then get S7's text-back like any other call.
+2. **Lead emails:** set `lead_inbox` on their Clients row to the address Angi and Google send lead emails to.
+3. In that inbox, add a forwarding address: the S12 Make email address (Make, Webhooks, "LeadLock S12"; never share it). Gmail emails a confirmation code to it. S12 can't match that email to a client, so it emails it to you. Enter the code in their Gmail.
+4. Add a filter: from `angi.com`, `homeadvisor.com` or `local-services-noreply@google.com`, forward to the S12 address.
+5. Leave `marketplace_sms` unticked unless you've checked the marketplace's terms allow texting its leads. Unticked, the lead gets an email (if Angi gave one) and the contractor gets the instant text and urgent call.
+6. Switch S12 on in Make. Test: forward one old Angi lead email from `lead_inbox` yourself, then check the Leads row (source `angi`) and the contractor's text.
+
+### On-call after hours
+Set `business_hours` (for example `7-18`) and `oncall_phone`. Outside those hours the new-lead text and urgent call go to the on-call phone. Change `oncall_phone` in Airtable when the on-call tech changes.

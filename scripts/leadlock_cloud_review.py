@@ -55,7 +55,7 @@ RANK = {"BROKEN": 3, "WATCH": 2, "NOT RUN": 1, "OK": 0}
 # (#, name, what it does, when it runs, which watch lines decide its status)
 CHECKS = [
     (1, "Lead Guard", "Safety gates on every lead: bot check, consent, duplicates, daily cap, AI reply check, backup reply, STOP",
-     "Every lead", ("S1 ", "S3 ", "S4 ", "S5 ", "S7 ", "Deployed scenarios match")),
+     "Every lead", ("S1 ", "S3 ", "S4 ", "S5 ", "S7 ", "S12 ", "Deployed scenarios match")),
     (2, "Error Alarm", "Texts and emails you the moment anything fails (S6)", "The moment anything fails",
      ("S6 ", "Errors logged")),
     (3, "Health Check", "Sends a test lead through the whole system (S11)", "Daily 8:00 AM",

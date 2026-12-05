@@ -22,5 +22,20 @@
     },
     "required": ["sms_message", "email_subject", "email_body"],
     "additionalProperties": false
+  },
+  "marketplace": {
+    "type": "object",
+    "properties": {
+      "is_lead": { "type": "boolean" },
+      "platform": { "type": "string", "enum": ["angi", "google_lsa", "thumbtack", "yelp", "other"] },
+      "name": { "type": "string" },
+      "phone": { "type": "string" },
+      "email": { "type": "string" },
+      "zip": { "type": "string" },
+      "service": { "type": "string" },
+      "message": { "type": "string" }
+    },
+    "required": ["is_lead", "platform", "name", "phone", "email", "zip", "service", "message"],
+    "additionalProperties": false
   }
 }

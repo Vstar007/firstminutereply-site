@@ -544,6 +544,16 @@ def process_lead():
         "booking_phone": m(S(cut(cf("booking_phone"), 30))),
         "promise": m(S(cut(f"ifempty({cf('response_promise')};\"shortly\")", 60))),
         "owner_phone": m(S(cut(cf("owner_phone"), 20))),
+        # On-call routing: outside business_hours ("7-18", the client's local hours) the new-lead
+        # text and urgent call go to oncall_phone. Either field blank = always owner_phone.
+        "alert_phone": m(S(cut(
+            f"if(length({cf('oncall_phone')}) = 0; {cf('owner_phone')}; "
+            f"if(length({cf('business_hours')}) = 0; {cf('owner_phone')}; "
+            f"if(parseNumber(formatDate(now;\"H\";ifempty({cf('timezone')};\"America/Chicago\"));\".\") < "
+            f"parseNumber(first(split({cf('business_hours')};\"-\"));\".\"); {cf('oncall_phone')}; "
+            f"if(parseNumber(formatDate(now;\"H\";ifempty({cf('timezone')};\"America/Chicago\"));\".\") >= "
+            f"parseNumber(last(split({cf('business_hours')};\"-\"));\".\"); {cf('oncall_phone')}; "
+            f"{cf('owner_phone')}))))", 20))),
         "owner_email": m(S(cut(cf("owner_email"), 120))),
         "twilio_from": m(S(cut(cf("twilio_from"), 20))),
         "from_email": m(S(cut(cf("from_email"), 120))),
@@ -610,11 +620,11 @@ def process_lead():
                         filter=filt("Lead has email", [cond(m("1.email"), "exist")]),
                         onerror=b.on_fail(CFG, "S3", "lead_email", **who))],
             [b.twilio("SMS to contractor", CFG, "Messages",
-                      {"To": m(f"{X}.owner_phone"), "From": m(f"{X}.twilio_from"), "Body": owner_sms},
-                      filter=filt("Contractor phone set", [cond(m(f"{X}.owner_phone"), "exist")]),
+                      {"To": m(f"{X}.alert_phone"), "From": m(f"{X}.twilio_from"), "Body": owner_sms},
+                      filter=filt("Contractor phone set", [cond(m(f"{X}.alert_phone"), "exist")]),
                       onerror=b.on_fail(CFG, "S3", "contractor_sms", **who))],
             [b.twilio("Urgent call to contractor", CFG, "Calls",
-                      {"To": m(f"{X}.owner_phone"), "From": m(f"{X}.twilio_from"),
+                      {"To": m(f"{X}.alert_phone"), "From": m(f"{X}.twilio_from"),
                        "Twiml": "<Response><Say>Urgent new lead for " + m(f"{X}.business") + ". "
                                 + m("1.name") + ". " + m(f"{V}.service_type")
                                 + ". Check your text messages now.</Say></Response>"},
@@ -1179,6 +1189,148 @@ def health_check():
 REF = re.compile(r"(?<![\w.])(\d+)\.(?=[A-Za-z_])")
 
 
+# --------------------------------------------------------------------------- S12 marketplace email
+MARKET_SENDERS = r"@([a-z0-9-]+\.)*(angi|homeadvisor|google|thumbtack|yelp)\.com$"
+
+
+def marketplace_email():
+    """S12: lead emails from Angi, Google Local Services, Thumbtack or Yelp, forwarded by the
+    contractor's inbox (a mail filter) to this scenario's private Make email address.
+
+    The client is the one whose `lead_inbox` (the address the marketplace sends to) is among the
+    email's recipients, or who forwarded it by hand. Claude pulls the lead out of the email, then
+    the lead goes to S3 like any other. Marketplace customers did not tick LeadLock's SMS consent
+    box, so the lead gets a text only when the client's `marketplace_sms` box is ticked (after
+    checking the marketplace's terms allow it) and the number is a mobile. Otherwise: email to the
+    lead (if any), plus the usual text, urgent call and Airtable row for the contractor.
+    Anything that isn't a lead (billing, Gmail's forwarding code) is emailed to the owner.
+    """
+    b = Blueprint("LeadLock S12 - Marketplace Lead Emails (Angi, Google LSA)")
+    CFG = 2
+    trig = b.mod("gateway:CustomMailHook", 1, None, {"hook": None, "maxResults": 1},
+                 label="Forwarded lead email")
+    cfg = b.config()
+    text = "ifempty(1.text;replace(1.html;\"/<[^>]*>/g\";space))"
+    mail = b.setvars("Email in", {
+        "addrs": m(r'replace(lower(join(map(1.to;"address");",") + "," + 1.from.address);'
+                   r'"/[^a-z0-9@._+,-]/g";emptystring)'),
+        "from": m(r'replace(lower(1.from.address);"/[^a-z0-9@._+-]/g";emptystring)'),
+        "subject": m(S(cut("1.subject", 200))),
+        "body": m(S(cut(text, 6000))),
+    })
+    V = mail["id"]
+    client = b.airtable("Find client by lead inbox", "get", "/Clients", CFG, qs={
+        "filterByFormula": "AND({active},{lead_inbox}!='',FIND(LOWER(TRIM({lead_inbox})),'"
+                           + m(f"{V}.addrs") + "')>0)",
+        "maxRecords": "1"})
+    C = client["id"]
+    cf = lambda fld: f"{C}.data.records[1].fields.{fld}"  # noqa: E731
+    found = cond(m(f"length({C}.data.records)"), "number:greater", "0")
+    inbox = m(f"lower(trim({cf('lead_inbox')}))")
+    trusted = filt("Client found, sender is a marketplace or the client",
+                   [found, cond(m(f"{V}.from"), "text:pattern", MARKET_SENDERS)],
+                   [found, cond(m(f"{V}.from"), "text:equal", inbox)])
+    user = "<email>From: " + m(f"{V}.from") + " | Subject: " + m(f"{V}.subject") + " | " + m(f"{V}.body") + "</email>"
+    ai = b.claude("Claude: pull out the lead", CFG, load("prompts/marketplace-extract-system.txt"), user,
+                  json.loads(load("prompts/schemas.json"))["marketplace"], max_tokens=800)
+    ai["filter"] = trusted
+    A = ai["id"]
+
+    def owner_mail(label, subject, **kw):
+        body = ("Email to the LeadLock lead inbox for client " + m(f"{C}.data.records[1].fields.client_id")
+                + ". From " + m(f"{V}.from") + ". Subject: " + m(f"{V}.subject") + ". " + m(cut(f"{V}.body", 3000)))
+        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                        reply_to=m(f"{CFG}.owner_email"), subject=subject, text=body, html=body,
+                        onerror=[b.ignore()], **kw)
+
+    ok, bad = claude_ok(A)
+    parse = b.parse_json("Parse lead JSON", ai_text(A), filter=ok,
+                         onerror=[b.resume({"is_lead": False})])
+    P = parse["id"]
+    lead = b.setvars("Lead from email", {
+        "name": m(S(cut(f"ifempty({P}.name;\"there\")", 80))),
+        "email": m(cut(r"replace(lower(trim(" + f"{P}.email" + r'));"/[^a-z0-9@._+-]/g";emptystring)', 120)),
+        "digits": m(cut(r"replace(" + f"{P}.phone" + r';"/\D/g";emptystring)', 15)),
+        "zip": m(cut(r"replace(" + f"{P}.zip" + r';"/\D/g";emptystring)', 5)),
+        "service": m(S(cut(f"{P}.service", 160))),
+        "message": m(S(cut(f"{P}.message", 1000))),
+        "source": m(f"{P}.platform"),
+    }, filter=filt("Is a lead", [cond(m(f"{P}.is_lead"), "text:equal", "true")]))
+    L0 = lead["id"]
+    phone = b.setvars("Normalize phone", {
+        "phone": "+1" + m(f"if(length({L0}.digits) = 11; substring({L0}.digits;1;11); {L0}.digits)"),
+        # Google message leads often have no phone or email: the name and job keep them apart.
+        "dedupe_key": m(cf("client_id")) + "|" + m(f"{L0}.digits") + "|" + m(f"{L0}.email") + "|"
+                      + m(cut(rf'replace(lower({L0}.name + {L0}.service);"/[^a-z0-9]/g";emptystring)', 60)),
+    })
+    N = phone["id"]
+    who = {"email": m(f"{L0}.email"), "phone": m(f"{N}.phone"), "client": m(cf("client_id"))}
+    dup = b.airtable("Check duplicate (24 h)", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({dedupe_key}='" + m(f"{N}.dedupe_key")
+                           + "',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
+        "maxRecords": "1"})
+    D = dup["id"]
+    new = cond(m(f"length({D}.data.records)"), "number:equal", "0")
+    pattern = r"^\+1[2-9]\d{9}$"
+
+    def forward(label, phone_expr, sms_ok, **kw):
+        fields = {
+            "auth": m(f"{CFG}.internal_key"),
+            "client_record_id": m(f"{C}.data.records[1].id"),
+            "client_id": m(cf("client_id")), "name": m(f"{L0}.name"), "email": m(f"{L0}.email"),
+            "phone": phone_expr, "sms_ok": sms_ok,
+            "consent_text": "Marketplace lead (" + m(f"{L0}.source") + "). No LeadLock SMS consent box.",
+            "company": "", "service": m(f"{L0}.service"), "message": m(f"{L0}.message"),
+            "zip": m(f"{L0}.zip"), "source": m(f"{L0}.source"), "campaign": m(f"{L0}.source") + "_email",
+            "dedupe_key": m(f"{N}.dedupe_key"), "received_at": m("now"),
+        }
+        body = "{" + ",".join(f'"{k}":"{v}"' for k, v in fields.items()) + "}"
+        return b.http(label, m(f"{CFG}.process_lead_url"), "post", json_body=body, timeout="15",
+                      onerror=b.on_fail(CFG, "S12", "handoff_to_S3", **who), **kw)
+
+    sms_allowed = cond(m(cf("marketplace_sms")), "text:equal", "true")
+    lookup = b.http("Twilio Lookup (mobile?)",
+                    "https://lookups.twilio.com/v2/PhoneNumbers/" + m(f"{N}.phone"), "get",
+                    qs={"Fields": "line_type_intelligence"}, basic=twilio_auth(CFG), timeout="10",
+                    filter=filt("New, texting on for this client, phone looks valid",
+                                [new, sms_allowed, cond(m(f"{N}.phone"), "text:pattern", pattern)]))
+    lookup["onerror"] = [b.resume({"statusCode": "0", "data": ""})]
+    LK = lookup["id"]
+    mobile = [cond(m(f"{LK}.data.valid"), "text:equal", "true"),
+              cond(m(f"{LK}.data.line_type_intelligence.type"), "text:notequal", "landline")]
+    not_mobile = filt("Not a mobile",
+                      [cond(m(f"{LK}.data.valid"), "text:notequal", "true")],
+                      [cond(m(f"{LK}.data.line_type_intelligence.type"), "text:equal", "landline")])
+    texting = [lookup, b.router("Mobile?", [
+        [forward("Send to S3 (SMS ok)", m(f"{N}.phone"), "true", filter=filt("Mobile", mobile))],
+        [forward("Send to S3 (no SMS, landline)", m(f"{N}.phone"), "false", filter=not_mobile)],
+    ])]
+    no_text = [forward("Send to S3 (no SMS)",
+                       m(f"if({N}.phone = \"+1\"; emptystring; {N}.phone)"), "false",
+                       filter=filt("New, no texting for this lead",
+                                   [new, cond(m(cf("marketplace_sms")), "text:notequal", "true")],
+                                   [new, cond(m(f"{N}.phone"), "text:notpattern", pattern)]))]
+    is_lead_route = [lead, phone, dup, b.router("Text the lead?", [texting, no_text])]
+    not_lead = owner_mail("Email owner (not a lead)", "Not a lead: " + m(f"{V}.subject"),
+                          filter=filt("Not a lead", [cond(m(f"{P}.is_lead"), "text:notequal", "true")]))
+    route_ai = [parse, b.router("Lead?", [is_lead_route, [not_lead]])]
+    route_fail = [b.alert(CFG, "S12", "claude_failed", "Claude could not read a forwarded lead email; "
+                          "it was emailed to you as is"),
+                  owner_mail("Email owner (Claude failed)", "Check this lead email: " + m(f"{V}.subject"))]
+    route_fail[0]["filter"] = bad
+    after = b.router("Claude ok?", [route_ai, route_fail])
+    # No match or an untrusted sender: email it to the owner as is. This is also how Gmail's
+    # forwarding confirmation code reaches you when a client's forwarding is set up.
+    stranger = owner_mail("Email owner (no client matched)", "Unmatched email: " + m(f"{V}.subject"))
+    stranger["filter"] = filt("No client or untrusted sender",
+                              [cond(m(f"length({C}.data.records)"), "number:equal", "0")],
+                              [found, cond(m(f"{V}.from"), "text:notpattern", MARKET_SENDERS),
+                               cond(m(f"{V}.from"), "text:notequal", inbox)])
+    flow = [trig, cfg, mail, client, b.router("Known client?", [[ai, after], [stranger]])]
+    return b.build(flow, sequential=True)
+
+
 def strings(obj):
     if isinstance(obj, str):
         yield obj
@@ -1272,6 +1424,7 @@ def main():
         "S8-weekly-report.json": weekly_report(),
         "S10-data-retention.json": retention(),
         "S11-health-check.json": health_check(),
+        "S12-marketplace-email.json": marketplace_email(),
     }
     failed = False
     for fname, bp in builds.items():

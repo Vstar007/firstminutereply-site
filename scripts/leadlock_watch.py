@@ -70,8 +70,11 @@ SCENARIOS = {
     7294344: ("S8 weekly report", "S8-weekly-report.json", 24 * 7 + 2),
     7294342: ("S10 data retention", "S10-data-retention.json", 26),
     7294345: ("S11 health check", "S11-health-check.json", 26),
+    7313648: ("S12 marketplace emails", "S12-marketplace-email.json", None),
 }
-EXPECTED_HOOKS = {3140981, 3141005, 3145133, 3140950, 3141020, 3133266, 3141150}
+# Allowed to be OFF: S12 stays off until a client forwards Angi or Google lead emails to it.
+OPTIONAL_OFF = {7313648}
+EXPECTED_HOOKS = {3140981, 3141005, 3145133, 3140950, 3141020, 3133266, 3141150, 3146784}
 # Errors-table steps written on purpose by setup checks; anything else in 24 h is a real error.
 TEST_STEPS = re.compile(r"^(setup_check_|test|health)", re.I)
 
@@ -240,6 +243,9 @@ def ops():
                 add(S, "FAIL", name, "scenario missing in Make")
                 continue
             problems = []
+            if not s.get("isActive") and sid in OPTIONAL_OFF:
+                add(S, "PASS", name, "off on purpose (switch on when a client forwards marketplace lead emails)")
+                continue
             if not s.get("isActive"):
                 problems.append("switched OFF")
             if s.get("isPaused"):
@@ -580,9 +586,9 @@ def security():
             if fingerprint(bp["flow"]) != fingerprint(json.loads(local.read_text(encoding="utf-8"))["flow"]):
                 drift.append(name)
     add(S, "FAIL" if not_conf else "PASS", "Every scenario has 'Data is confidential' on",
-        ", ".join(not_conf) or "all 11")
+        ", ".join(not_conf) or f"all {len(SCENARIOS)}")
     add(S, "FAIL" if drift else "PASS", "Deployed scenarios match the reviewed code",
-        ("changed in Make outside the reviewed code: " + ", ".join(drift)) if drift else "all 11 identical (filters, mappings, gates)")
+        ("changed in Make outside the reviewed code: " + ", ".join(drift)) if drift else f"all {len(SCENARIOS)} identical (filters, mappings, gates)")
 
     # Twilio.
     sid, hdr = twilio_hdr()

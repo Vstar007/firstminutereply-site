@@ -177,6 +177,10 @@
             "value": "{{replace(replace(substring(3.data.fields.owner_phone;0;20);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
           {
+            "name": "alert_phone",
+            "value": "{{replace(replace(substring(if(length(3.data.fields.oncall_phone) = 0; 3.data.fields.owner_phone; if(length(3.data.fields.business_hours) = 0; 3.data.fields.owner_phone; if(parseNumber(formatDate(now;\"H\";ifempty(3.data.fields.timezone;\"America/Chicago\"));\".\") < parseNumber(first(split(3.data.fields.business_hours;\"-\"));\".\"); 3.data.fields.oncall_phone; if(parseNumber(formatDate(now;\"H\";ifempty(3.data.fields.timezone;\"America/Chicago\"));\".\") >= parseNumber(last(split(3.data.fields.business_hours;\"-\"));\".\"); 3.data.fields.oncall_phone; 3.data.fields.owner_phone))));0;20);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
+          },
+          {
             "name": "owner_email",
             "value": "{{replace(replace(substring(3.data.fields.owner_email;0;120);\"/[\\x00-\\x1F\\x7F\\x5C\\x3C\\x3E]+/g\";space);\"/\\x22/g\";\"'\")}}"
           },
@@ -728,7 +732,7 @@
                                 "formFields": [
                                   {
                                     "key": "To",
-                                    "value": "{{4.owner_phone}}"
+                                    "value": "{{4.alert_phone}}"
                                   },
                                   {
                                     "key": "From",
@@ -752,7 +756,7 @@
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{4.owner_phone}}",
+                                      "a": "{{4.alert_phone}}",
                                       "o": "exist"
                                     }
                                   ]
@@ -845,7 +849,7 @@
                                 "formFields": [
                                   {
                                     "key": "To",
-                                    "value": "{{4.owner_phone}}"
+                                    "value": "{{4.alert_phone}}"
                                   },
                                   {
                                     "key": "From",
@@ -1461,7 +1465,7 @@
                                 "formFields": [
                                   {
                                     "key": "To",
-                                    "value": "{{4.owner_phone}}"
+                                    "value": "{{4.alert_phone}}"
                                   },
                                   {
                                     "key": "From",
@@ -1485,7 +1489,7 @@
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{4.owner_phone}}",
+                                      "a": "{{4.alert_phone}}",
                                       "o": "exist"
                                     }
                                   ]
@@ -1578,7 +1582,7 @@
                                 "formFields": [
                                   {
                                     "key": "To",
-                                    "value": "{{4.owner_phone}}"
+                                    "value": "{{4.alert_phone}}"
                                   },
                                   {
                                     "key": "From",
@@ -2170,7 +2174,7 @@
                         "formFields": [
                           {
                             "key": "To",
-                            "value": "{{4.owner_phone}}"
+                            "value": "{{4.alert_phone}}"
                           },
                           {
                             "key": "From",
@@ -2194,7 +2198,7 @@
                         "conditions": [
                           [
                             {
-                              "a": "{{4.owner_phone}}",
+                              "a": "{{4.alert_phone}}",
                               "o": "exist"
                             }
                           ]
@@ -2287,7 +2291,7 @@
                         "formFields": [
                           {
                             "key": "To",
-                            "value": "{{4.owner_phone}}"
+                            "value": "{{4.alert_phone}}"
                           },
                           {
                             "key": "From",

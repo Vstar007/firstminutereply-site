@@ -16,7 +16,7 @@ When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 
 
 | # | Name | What it does | Where its status comes from |
 |---|---|---|---|
-| 1 | **Lead Guard** | The safety gates every lead passes: active client, Turnstile, honeypot, allowed form site, duplicates, daily cap, consent, mobile check, cleaned lead text, checked AI reply, no dashes, fallback template, retries, STOP handling, one follow-up per lead | Ops Watch lines for S1, S3, S4, S5, S7 plus Security Watch "Deployed scenarios match the reviewed code" |
+| 1 | **Lead Guard** | The safety gates every lead passes: active client, Turnstile, honeypot, allowed form site, duplicates, daily cap, consent, mobile check, cleaned lead text, checked AI reply, no dashes, fallback template, retries, STOP handling, one follow-up per lead | Ops Watch lines for S1, S3, S4, S5, S7, S12 plus Security Watch "Deployed scenarios match the reviewed code" |
 | 2 | **Error Alarm** | S6 texts and emails you the moment any scenario fails | Ops Watch "S6 error alert" and "Errors logged in 24 h" |
 | 3 | **Health Check** | S11 sends a test lead through the whole system every morning at 8:00 | Ops Watch "S11 health check" and "End-to-end test lead" |
 | 4 | **Balance Alarm** | S11 emails you when the Twilio balance is under $10 | Ops Watch "Twilio balance" |

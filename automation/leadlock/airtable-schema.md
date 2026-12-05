@@ -32,6 +32,10 @@ One base serves every contractor. Field names are case-sensitive and must match 
 | `soon_signals` | Long text | `loose shingles, a small leak in heavy rain` | Trade profile, S3 prompt: repairs needed soon (50 to 79). Blank = HVAC and plumbing list |
 | `job_examples` | Single line text | `Roof Leak, Shingle Repair or Roof Replacement` | Trade profile, S3 prompt: example job names for `service_type`. Blank = AC Repair, Water Heater Leak, Furnace Replacement or Drain Clog |
 | `safety_rule` | Long text | `if the ceiling is sagging, tell them to stay out of that room` | Trade profile, S3 prompt: one extra safety instruction. The gas smell and carbon monoxide rule always applies. Blank = none |
+| `oncall_phone` | Phone | `+17195550123` | S3: outside `business_hours`, the new-lead text and urgent call go here instead of `owner_phone`. Update it when the on-call tech changes. Blank = always `owner_phone` |
+| `business_hours` | Single line text | `7-18` | S3: office hours in the client's `timezone`, start and end hour (24 h clock). Blank = always `owner_phone` |
+| `lead_inbox` | Email | `office@austinair.com` | S12: the address Angi and Google send this client's lead emails to. Must match exactly |
+| `marketplace_sms` | Checkbox | (unticked) | S12: tick only after checking the marketplace's terms allow texting its leads. Unticked = Angi and Google leads get email only, the contractor still gets the text and call |
 
 ## Table `Leads` (one row per captured lead)
 

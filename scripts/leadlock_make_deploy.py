@@ -72,7 +72,7 @@ def find_file(code: str) -> Path:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("code", help="S1, S2, S3, S4, S5, S6, S7, S8, S10 or S11")
+    ap.add_argument("code", help="S1 to S12 (e.g. S3)")
     ap.add_argument("--scenario-id", type=int, help="update this existing scenario instead of creating one")
     ap.add_argument("--hook-id", type=int, help="reuse this webhook instead of creating a new one")
     ap.add_argument("--schedule", help='scheduling JSON, e.g. {"type":"indefinitely","interval":3600}')
@@ -99,20 +99,23 @@ def main():
         if not a.hook_id:
             sys.exit("Facebook trigger: pass --hook-id of the facebook-lead-ads-new-event webhook")
         flow[0]["parameters"]["__IMTHOOK__"] = a.hook_id
-    elif flow[0]["module"] == "gateway:CustomWebHook":
+    elif flow[0]["module"] in ("gateway:CustomWebHook", "gateway:CustomMailHook"):
+        mail = flow[0]["module"] == "gateway:CustomMailHook"
         hook_id = a.hook_id
         if not hook_id and a.scenario_id:
             sc = must(call("GET", f"/scenarios/{a.scenario_id}", tok=tok), "read scenario")["scenario"]
             hook_id = sc.get("hookId")
         if not hook_id:
             name = bp["name"].replace("LeadLock ", "LeadLock ").split(" - ")[0]
-            h = must(call("POST", "/hooks", {"name": name, "teamId": TEAM, "typeName": "gateway-webhook",
-                                             "method": False, "headers": False, "stringify": False}, tok),
+            h = must(call("POST", "/hooks", ({"name": name, "teamId": TEAM, "typeName": "gateway-mailhook"} if mail else
+                                            {"name": name, "teamId": TEAM, "typeName": "gateway-webhook",
+                                             "method": False, "headers": False, "stringify": False}), tok),
                      "create webhook")["hook"]
             hook_id = h["id"]
             print(f"created webhook '{name}' id {hook_id}")
         h = must(call("GET", f"/hooks/{hook_id}", tok=tok), "read webhook")["hook"]
-        hook_url = h.get("url") or f"https://hook.us2.make.com/{h['udid']}"
+        hook_url = (h.get("url") or f"{h['udid']}@hook.us2.make.com") if mail else (
+            h.get("url") or f"https://hook.us2.make.com/{h['udid']}")
         flow[0]["parameters"]["hook"] = hook_id
 
     sched = json.loads(a.schedule) if a.schedule else ({"type": "immediately"} if hook_url else {"type": "on-demand"})
@@ -126,7 +129,8 @@ def main():
         print(f"created scenario {sc['id']} '{sc['name']}' (OFF until you switch it on)")
     print(f"scheduling: {json.dumps(sched)}")
     if hook_url:
-        print(f"webhook URL: {hook_url}")
+        print(f"webhook URL: {hook_url}" if not hook_url.count("@") else
+              "Make email address created. Read it in Make (Webhooks) and keep it private; it is not printed here.")
 
 
 if __name__ == "__main__":
