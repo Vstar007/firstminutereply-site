@@ -675,10 +675,44 @@ def security():
         "no consent on file for " + ", ".join(mask(n) for n in still) if still else f"{len(out)} outbound text(s) ok")
     opted = airtable_all("Leads", "{status}='Opted Out'", ["phone"]) or []
     opted_nums = {r["fields"].get("phone") for r in opted if r["fields"].get("phone")}
+    # Only texts sent AFTER the person's last STOP count. Texts sent before it are fine, and so is
+    # everything after a later START. If the STOP is older than this window, every text counts.
+    STOP_WORDS = {"stop", "stopall", "unsubscribe", "cancel", "end", "quit", "optout", "revoke"}
+    START_WORDS = {"start", "unstop", "yes"}
+
+    def opt_out_since(num):
+        """Time of the number's last STOP in the last 48 h, None if it later texted START,
+        or the start of time if no STOP is in the window (so every text counts)."""
+        sid, hdr = twilio_hdr()
+        q = urllib.parse.urlencode({"From": num, "PageSize": "100",
+                                    "DateSent>": (NOW - dt.timedelta(hours=48)).date().isoformat()})
+        st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json?{q}", headers=hdr)
+        if st != 200:
+            return dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+        last_stop = last_start = None
+        for m_ in d.get("messages", []):
+            word = str(m_.get("body") or "").strip().lower()
+            t = ts(m_.get("date_created"))
+            if not t:
+                continue
+            if word in STOP_WORDS and (not last_stop or t > last_stop):
+                last_stop = t
+            if word in START_WORDS and (not last_start or t > last_start):
+                last_start = t
+        if last_stop and last_start and last_start > last_stop:
+            return None
+        return last_stop or dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+
     after = {}
+    since = {}
     for x in out:
         if x["to"] in opted_nums:
-            after[x["to"]] = after.get(x["to"], 0) + 1
+            if x["to"] not in since:
+                since[x["to"]] = opt_out_since(x["to"])
+            cut_at = since[x["to"]]
+            t = ts(x.get("date_created"))
+            if cut_at is not None and t and t >= cut_at:
+                after[x["to"]] = after.get(x["to"], 0) + 1
     over = [n for n, k in after.items() if k > 1]
     add(S, "FAIL" if over else "PASS", "Nobody texted after opting out (STOP)",
         "more than the one confirmation to " + ", ".join(mask(n) for n in over) if over
