@@ -27,6 +27,7 @@ API = "https://us2.make.com/api/v2"
 TEAM = 2509944
 DATASTORE = 212500          # fmr_config  (read by "Load fmr_config")
 DEDUPE_STORE = 217893       # fmr_dedupe  (double-submit claims in S1/S2, cleared by S10)
+SHOP_STORE = 221132         # fmr_mystery_shop (S13: first reply per prospect)
 
 
 def token() -> str:
@@ -72,7 +73,7 @@ def find_file(code: str) -> Path:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("code", help="S1 to S12 (e.g. S3)")
+    ap.add_argument("code", help="S1 to S13 (e.g. S3)")
     ap.add_argument("--scenario-id", type=int, help="update this existing scenario instead of creating one")
     ap.add_argument("--hook-id", type=int, help="reuse this webhook instead of creating a new one")
     ap.add_argument("--schedule", help='scheduling JSON, e.g. {"type":"indefinitely","interval":3600}')
@@ -87,7 +88,7 @@ def main():
             if d["module"] == "datastore:GetRecord":
                 d["parameters"]["datastore"] = DATASTORE
             elif d["module"] in ("datastore:AddRecord", "datastore:DeleteAllRecords"):
-                d["parameters"]["datastore"] = DEDUPE_STORE
+                d["parameters"]["datastore"] = SHOP_STORE if a.code.upper() == "S13" else DEDUPE_STORE
             for r in d.get("routes", []):
                 fill(r["flow"])
     fill(flow)

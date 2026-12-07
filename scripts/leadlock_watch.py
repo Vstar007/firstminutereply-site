@@ -71,10 +71,12 @@ SCENARIOS = {
     7294342: ("S10 data retention", "S10-data-retention.json", 26),
     7294345: ("S11 health check", "S11-health-check.json", 26),
     7313648: ("S12 marketplace emails", "S12-marketplace-email.json", None),
+    7342482: ("S13 mystery shop logger", "S13-mystery-shop.json", None),
 }
 # Allowed to be OFF: S12 stays off until a client forwards Angi or Google lead emails to it.
-OPTIONAL_OFF = {7313648}
-EXPECTED_HOOKS = {3140981, 3141005, 3145133, 3140950, 3141020, 3133266, 3141150, 3146784}
+# S13 is for sales prospecting only: on during a mystery shop, off otherwise.
+OPTIONAL_OFF = {7313648, 7342482}
+EXPECTED_HOOKS = {3140981, 3141005, 3145133, 3140950, 3141020, 3133266, 3141150, 3146784, 3155025}
 # Errors-table steps written on purpose by setup checks; anything else in 24 h is a real error.
 TEST_STEPS = re.compile(r"^(setup_check_|test|health)", re.I)
 
@@ -244,7 +246,8 @@ def ops():
                 continue
             problems = []
             if not s.get("isActive") and sid in OPTIONAL_OFF:
-                add(S, "PASS", name, "off on purpose (switch on when a client forwards marketplace lead emails)")
+                add(S, "PASS", name, "off on purpose (switch on when a client forwards marketplace lead emails)"
+                    if sid == 7313648 else "off on purpose (only on during a mystery shop)")
                 continue
             if not s.get("isActive"):
                 problems.append("switched OFF")

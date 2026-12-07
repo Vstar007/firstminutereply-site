@@ -37,5 +37,16 @@
     },
     "required": ["is_lead", "platform", "name", "phone", "email", "zip", "service", "message"],
     "additionalProperties": false
+  },
+  "mystery_shop": {
+    "type": "object",
+    "properties": {
+      "match": { "type": "string", "enum": ["rec0EW70AvN2AGW1h", "rec0NEDygOt10KmAJ", "rec39dgH7WCcpCSMt", "rec5WAbJeO3r7hY5V", "rec6iN9yAjZQITVlr", "rec0x1M2grBHufdB8", "rec90JhGDZgVXTaSY", "recHS5F5MfhBWySpK", "recKotLBrhq98ffZ3", "recUlV8qrzb7rJCrB", "none"] },
+      "is_contractor_reply": { "type": "boolean" },
+      "via": { "type": "string", "enum": ["text", "email", "call", "voicemail", "other"] },
+      "note": { "type": "string" }
+    },
+    "required": ["match", "is_contractor_reply", "via", "note"],
+    "additionalProperties": false
   }
 }

@@ -1381,6 +1381,71 @@ def marketplace_email():
     return b.build(flow, sequential=True)
 
 
+
+# --------------------------------------------------------------------------- S13 mystery shop
+def mystery_shop():
+    """S13: logs the first reply from each mystery-shopped contractor (sales prospecting, not
+    client work). The owner's mystery-shop Gmail forwards everything (contractor emails, and
+    Google Voice notices of texts, missed calls and voicemails) to this scenario's private Make
+    email address. Claude matches the email to one of the 10 prospects. The first match per
+    prospect is saved in the fmr_mystery_shop data store ("overwrite: false", so later replies
+    are ignored). Unmatched contractor replies and Gmail's forwarding code go to the owner.
+    Turn it off when the mystery shop is done.
+    """
+    b = Blueprint("LeadLock S13 - Mystery Shop Reply Logger")
+    CFG = 2
+    trig = b.mod("gateway:CustomMailHook", 1, None, {"hook": None, "maxResults": 1},
+                 label="Forwarded reply")
+    cfg = b.config()
+    text = "ifempty(1.text;replace(1.html;\"/<[^>]*>/g\";space))"
+    mail = b.setvars("Email in", {
+        "from": m(r'replace(lower(1.from.address);"/[^a-z0-9@._+-]/g";emptystring)'),
+        "subject": m(S(cut("1.subject", 200))),
+        "body": m(S(cut(text, 4000))),
+    })
+    V = mail["id"]
+
+    def owner_mail(label, subject, **kw):
+        body = ("Mystery shop logger. From " + m(f"{V}.from") + ". Subject: " + m(f"{V}.subject")
+                + ". " + m(cut(f"{V}.body", 3000)))
+        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                        reply_to=m(f"{CFG}.owner_email"), subject=subject, text=body, html=body,
+                        onerror=[b.ignore()], **kw)
+
+    google_fwd = cond(m(f"{V}.from"), "text:contain", "forwarding-noreply@google.com")
+    code_mail = owner_mail("Email owner (Gmail forwarding code)", "Gmail forwarding code: " + m(f"{V}.subject"),
+                           filter=filt("Gmail forwarding confirmation", [google_fwd]))
+    user = "<email>From: " + m(f"{V}.from") + " | Subject: " + m(f"{V}.subject") + " | " + m(f"{V}.body") + "</email>"
+    ai = b.claude("Claude: which contractor?", CFG, load("prompts/mystery-shop-system.txt"), user,
+                  json.loads(load("prompts/schemas.json"))["mystery_shop"], max_tokens=400)
+    ai["filter"] = filt("Not Gmail's forwarding code",
+                        [cond(m(f"{V}.from"), "text:notcontain", "forwarding-noreply@google.com")])
+    A = ai["id"]
+    ok, bad = claude_ok(A)
+    parse = b.parse_json("Parse match", ai_text(A), filter=ok,
+                         onerror=[b.resume({"match": "none", "is_contractor_reply": True})])
+    P = parse["id"]
+    save = b.mod("datastore:AddRecord", 1, {
+        "key": m(f"{P}.match"), "overwrite": False,
+        "data": {"company": m(f"{P}.match"), "reply_at": m("now"), "via": m(f"{P}.via"),
+                 "note": m(S(cut(f"{P}.note", 200))), "sender": m(f"{V}.from"),
+                 "subject": m(f"{V}.subject")}},
+        {"datastore": None}, label="Save first reply (later ones ignored)",
+        filter=filt("Matched a prospect", [cond(m(f"{P}.match"), "text:notequal", "none")]),
+        onerror=[b.ignore()])
+    unmatched = owner_mail("Email owner (reply not matched)", "Mystery shop: check this reply: " + m(f"{V}.subject"),
+                           filter=filt("Contractor reply, no match",
+                                       [cond(m(f"{P}.match"), "text:equal", "none"),
+                                        cond(m(f"{P}.is_contractor_reply"), "text:equal", "true")]))
+    failed = owner_mail("Email owner (Claude failed)", "Mystery shop: check this reply: " + m(f"{V}.subject"),
+                        filter=bad)
+    flow = [trig, cfg, mail, b.router("Forwarding code?", [
+        [code_mail],
+        [ai, b.router("Claude ok?", [[parse, b.router("Matched?", [[save], [unmatched]])], [failed]])],
+    ])]
+    return b.build(flow, sequential=True)
+
 def strings(obj):
     if isinstance(obj, str):
         yield obj
@@ -1475,6 +1540,7 @@ def main():
         "S10-data-retention.json": retention(),
         "S11-health-check.json": health_check(),
         "S12-marketplace-email.json": marketplace_email(),
+        "S13-mystery-shop.json": mystery_shop(),
     }
     failed = False
     for fname, bp in builds.items():
