@@ -603,6 +603,7 @@ h2.section-title {
 
 .guarantee-list { margin-top: 1.5rem; display: grid; gap: 0.9rem; }
 .guarantee-list li { display: flex; gap: 0.7rem; color: var(--ink-muted); }
+.section--dark .guarantee-list li { color: rgba(250, 247, 242, 0.85); }
 .guarantee-list svg { flex-shrink: 0; color: var(--orange); margin-top: 0.2rem; }
 
 /* ==========================================================================
