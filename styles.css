@@ -608,16 +608,11 @@ h2.section-title {
 /* ==========================================================================
    Origin story
    ========================================================================== */
-.origin {
-  display: grid;
-  gap: 3rem;
-  align-items: center;
-}
-@media (min-width: 900px) { .origin { grid-template-columns: 0.85fr 1.15fr; } }
-.origin-photo { aspect-ratio: 1 / 1; border-radius: var(--radius-lg); }
+.container.origin { max-width: 46rem; }
 .origin-copy p { color: var(--ink-muted); margin-bottom: 1.1rem; font-size: 1.03rem; }
 .origin-copy p:last-of-type { margin-bottom: 0; }
 .origin-signoff { font-family: var(--font-display); font-size: 1.15rem; margin-top: 1.5rem; }
+.origin-role { font-family: var(--font-body, inherit); font-size: 0.95rem; color: var(--ink-muted); }
 
 /* ==========================================================================
    FAQ
