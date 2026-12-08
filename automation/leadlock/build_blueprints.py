@@ -589,7 +589,7 @@ def process_lead():
                             + ". Job: " + m(f"{V}.service_type") + ". Score " + m(f"{V}.score")
                             + "/100, " + m(f"{V}.urgency") + ". " + m(f"{V}.summary")
                             + " Hit reply to email the lead. Text 1 (booked), 2 (no answer) or 3"
-                            " (not a fit) to your LeadLock number to log it.")
+                            " (not a fit) to your FirstMinuteReply number to log it.")
         lead_fields = {
             "name": m("1.name"), "phone": m("1.phone"), "email": m("1.email"),
             "service": m("1.service"), "message": m("1.message"), "zip": m("1.zip"),
@@ -632,7 +632,7 @@ def process_lead():
             # Email copy of the alert. Covers the weeks before a client's texting registration is
             # approved (texts from their number can't go out yet) and any Twilio outage.
             [b.resend("Email to contractor", CFG, to=m(f"{X}.owner_email"), to_name=m(f"{X}.business"),
-                      from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                      from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply",
                       reply_to=m(f"ifempty(1.email;{X}.owner_email)"),
                       subject="New lead: " + m("1.name") + " (" + m(f"{V}.score") + "/100 "
                               + m(f"{V}.urgency") + ")",
@@ -839,7 +839,7 @@ def replies():
             [patch("Code 3: not a fit", '"status":"Dead","contractor_note":"Not a fit"', "3")],
             [owner_sms("Confirm to contractor", "Updated " + who + ". 1=booked 2=no answer 3=not a fit.",
                        filt("Lead found", [got]))],
-            [owner_sms("Lead not found", "LeadLock could not find that lead. Reply with the code and the last 4 "
+            [owner_sms("Lead not found", "FirstMinuteReply could not find that lead. Reply with the code and the last 4 "
                                          "digits of the lead's phone, e.g. 1 0142.",
                        filt("No lead found", [cond(m(f"length({L}.data.records)"), "number:equal", "0")]))],
         ])
@@ -891,7 +891,7 @@ def replies():
         [by_last4, apply_code(by_last4)],
         [latest, apply_code(latest)],
         [owner_sms("Explain the codes",
-                   "LeadLock codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your "
+                   "FirstMinuteReply codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your "
                    "newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142. "
                    "After-hours alerts: ONCALL and a phone number, or ONCALL OFF.",
                    filt("Not a code", [not_oncall, cond(m("3.code"), "text:notpattern", "^[123]$")]))],
@@ -1104,7 +1104,7 @@ def weekly_report():
         "value": m(f"formatNumber(length({Bk}.data.records) * ifempty({I}.fields.avg_job_value;0);0)"),
     })
     N = nums["id"]
-    text = ("LeadLock weekly for " + m(f"{I}.fields.business_name") + ": " + m(f"{N}.leads")
+    text = ("FirstMinuteReply weekly for " + m(f"{I}.fields.business_name") + ": " + m(f"{N}.leads")
             + " new leads, answered in " + m(f"{N}.avg_seconds") + "s on average. " + m(f"{N}.calls")
             + " missed calls texted back. " + m(f"{N}.booked") + " marked booked (about $" + m(f"{N}.value")
             + "). Reply 1/2/3 to lead alerts to keep this count right.")
@@ -1114,9 +1114,9 @@ def weekly_report():
                   filter=filt("Owner phone set", [cond(m(f"{I}.fields.owner_phone"), "exist")]),
                   onerror=b.on_fail(CFG, "S8", "report_sms", client=m(f"{I}.fields.client_id")))],
         [b.resend("Email the report", CFG, to=m(f"{I}.fields.owner_email"), to_name=m(f"{I}.fields.business_name"),
-                    from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+                    from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply",
                     reply_to=m(f"{CFG}.owner_email"),
-                    subject="Your LeadLock week: " + m(f"{N}.leads") + " leads, " + m(f"{N}.booked") + " booked",
+                    subject="Your FirstMinuteReply week: " + m(f"{N}.leads") + " leads, " + m(f"{N}.booked") + " booked",
                     text=text, html=text,
                     filter=filt("Owner email set", [cond(m(f"{I}.fields.owner_email"), "exist")]),
                     onerror=b.on_fail(CFG, "S8", "report_email", client=m(f"{I}.fields.client_id")))],

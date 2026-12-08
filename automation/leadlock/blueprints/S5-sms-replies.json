@@ -867,7 +867,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "LeadLock could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
+                                    "value": "FirstMinuteReply could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
                                   }
                                 ]
                               },
@@ -1516,7 +1516,7 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "LeadLock could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
+                                    "value": "FirstMinuteReply could not find that lead. Reply with the code and the last 4 digits of the lead's phone, e.g. 1 0142."
                                   }
                                 ]
                               },
@@ -1599,7 +1599,7 @@
                           },
                           {
                             "key": "Body",
-                            "value": "LeadLock codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142. After-hours alerts: ONCALL and a phone number, or ONCALL OFF."
+                            "value": "FirstMinuteReply codes: reply 1 = booked, 2 = called/no answer, 3 = not a fit. It applies to your newest open lead; add the last 4 digits of a lead's phone to pick one, e.g. 1 0142. After-hours alerts: ONCALL and a phone number, or ONCALL OFF."
                           }
                         ]
                       },
