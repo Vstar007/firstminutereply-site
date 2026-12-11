@@ -115,7 +115,7 @@
         "qs": [
           {
             "name": "filterByFormula",
-            "value": "{twilio_from}='{{3.to}}'"
+            "value": "AND({twilio_from}='{{3.to}}',{active})"
           },
           {
             "name": "maxRecords",

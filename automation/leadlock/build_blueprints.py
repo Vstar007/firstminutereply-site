@@ -803,8 +803,9 @@ def replies():
         "digits": m(r'substring(replace(1.Body;"/\D/g";emptystring);0;15)'),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
+    # Active clients only: a switched-off client sharing this number must never receive a code.
     client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
-        "filterByFormula": "{twilio_from}='" + m("3.to") + "'", "maxRecords": "1"})
+        "filterByFormula": "AND({twilio_from}='" + m("3.to") + "',{active})", "maxRecords": "1"})
     C = client["id"]
     crec = f"{C}.data.records[1]"
     has_client = cond(m(f"length({C}.data.records)"), "number:greater", "0")
@@ -961,6 +962,9 @@ def missed_call():
         "from": "+" + m(r'replace(1.From;"/\D/g";emptystring)'),
         "to": "+" + m(r'replace(1.To;"/\D/g";emptystring)'),
         "status": m(r'lower(replace(1.DialCallStatus;"/[^A-Za-z-]/g";emptystring))'),
+        "stage": m(r'lower(replace(1.stage;"/[^A-Za-z]/g";emptystring))'),
+        "bridged": m(r'lower(replace(1.DialBridged;"/[^A-Za-z]/g";emptystring))'),
+        "digits": m(r'replace(1.Digits;"/\D/g";emptystring)'),
     }, filter=filt("Request is from Twilio (secret token)",
                    [cond(m("1.token"), "text:equal", m(f"{CFG}.twilio_inbound_token"))]))
     client = b.airtable("Find client by number", "get", "/Clients", CFG, qs={
@@ -973,20 +977,38 @@ def missed_call():
     has_client = cond(m(f"length({C}.data.records)"), "number:greater", "0")
     no_client = cond(m(f"length({C}.data.records)"), "number:equal", "0")
     missed_re = "^(no-answer|busy|failed)$"
-    action = m(f"{CFG}.missed_call_url") + "?token=" + m(f"{CFG}.twilio_inbound_token") + "&amp;stage=after"
+    # Call screening. A phone's voicemail, or a tap on Decline, "answers" a forwarded call, so Twilio
+    # would report it as answered and the caller would never get the text. The forwarded leg first
+    # hears "press 1 to take it" (stage=screen). Only a 1 (stage=accept) connects the call; anything
+    # else hangs up that leg, the caller is never bridged (DialBridged=false) and it counts as missed.
+    base = m(f"{CFG}.missed_call_url") + "?token=" + m(f"{CFG}.twilio_inbound_token") + "&amp;stage="
+    is_stage = lambda st: cond(m("3.stage"), "text:equal", st)  # noqa: E731
+    no_stage = cond(m("3.stage"), "notexist")
+    missed_groups = ([has_client, is_stage("after"), cond(m("3.status"), "text:pattern", missed_re)],
+                     [has_client, is_stage("after"), cond(m("3.bridged"), "text:equal", "false")])
     dial = b.respond("Ring the contractor",
-                     '<Response><Dial timeout="20" action="' + action + '">'
-                     + m(f"ifempty({cf('forward_phone')};{cf('owner_phone')})") + "</Dial></Response>",
+                     '<Response><Dial timeout="20" action="' + base + 'after"><Number url="' + base + 'screen">'
+                     + m(f"ifempty({cf('forward_phone')};{cf('owner_phone')})") + "</Number></Dial></Response>",
                      "text/xml")
-    dial["filter"] = filt("New call for an active client", [has_client, cond(m("3.status"), "notexist")])
+    dial["filter"] = filt("New call for an active client", [has_client, no_stage, cond(m("3.status"), "notexist")])
+    screen = b.respond("Ask the contractor to press 1",
+                       '<Response><Gather numDigits="1" timeout="8" action="' + base + 'accept">'
+                       "<Say>New call from your business line. Press 1 to take it.</Say></Gather><Hangup/></Response>",
+                       "text/xml")
+    screen["filter"] = filt("Forwarded leg answered (screen it)", [is_stage("screen")])
+    connect = b.respond("Pressed 1: connect", "<Response></Response>", "text/xml")
+    connect["filter"] = filt("Contractor pressed 1", [is_stage("accept"), cond(m("3.digits"), "text:equal", "1")])
+    reject = b.respond("No 1: hang up that leg", "<Response><Hangup/></Response>", "text/xml")
+    reject["filter"] = filt("Contractor did not press 1", [is_stage("accept"), cond(m("3.digits"), "text:notequal", "1")])
     goodbye = b.respond("Tell the caller we will text",
                         "<Response><Say>Sorry we missed your call. We will text you right away.</Say></Response>",
                         "text/xml")
-    goodbye["filter"] = filt("Nobody answered", [has_client, cond(m("3.status"), "text:pattern", missed_re)])
+    goodbye["filter"] = filt("Nobody answered", *missed_groups)
     done = b.respond("Call ended", "<Response></Response>", "text/xml")
     done["filter"] = filt("Answered, or not a LeadLock number",
-                          [cond(m("3.status"), "exist"), cond(m("3.status"), "text:notpattern", missed_re)],
-                          [no_client])
+                          [is_stage("after"), cond(m("3.status"), "text:notpattern", missed_re),
+                           cond(m("3.bridged"), "text:notequal", "false")],
+                          [no_client, no_stage])
     biz = m(S(cut(f"ifempty({cf('business_name')};\"our team\")", 80)))
     # Only an earlier missed-call text counts: a caller who filled in the form today and then
     # calls still gets the text-back, and the contractor still gets the MISSED CALL alert.
@@ -994,7 +1016,7 @@ def missed_call():
         "filterByFormula": "AND({phone}='" + m("3.from") + "',{twilio_from}='" + m("3.to")
                            + "',{source}='missed_call',DATETIME_DIFF(NOW(),CREATED_TIME(),'hours')<24)",
         "fields[]": "phone", "maxRecords": "1"},
-        filter=filt("Nobody answered", [has_client, cond(m("3.status"), "text:pattern", missed_re)]))
+        filter=filt("Nobody answered", *missed_groups))
     R = recent["id"]
     lookup = b.http("Twilio Lookup (mobile?)",
                     "https://lookups.twilio.com/v2/PhoneNumbers/" + m("3.from"), "get",
@@ -1035,6 +1057,9 @@ def missed_call():
     ])
     flow = [trig, cfg, v, client, b.router("Which call stage?", [
         [dial],
+        [screen],
+        [connect],
+        [reject],
         [goodbye],
         [recent, lookup, mobile_ok, after],
         [done],

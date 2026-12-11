@@ -780,11 +780,12 @@ def security():
     START_WORDS = {"start", "unstop", "yes"}
 
     def opt_out_since(num):
-        """Time of the number's last STOP in the last 48 h, None if it later texted START,
-        or the start of time if no STOP is in the window (so every text counts)."""
+        """Time of the number's last STOP in the last 180 days, None if it later texted START,
+        or the start of time if no STOP is in the window (so every text counts). The window is long
+        because a STOP followed by START days ago must not make today's texts look like violations."""
         sid, hdr = twilio_hdr()
         q = urllib.parse.urlencode({"From": num, "PageSize": "100",
-                                    "DateSent>": (NOW - dt.timedelta(hours=48)).date().isoformat()})
+                                    "DateSent>": (NOW - dt.timedelta(days=180)).date().isoformat()})
         st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json?{q}", headers=hdr)
         if st != 200:
             return dt.datetime.min.replace(tzinfo=dt.timezone.utc)
