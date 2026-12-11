@@ -81,6 +81,13 @@ EXPECTED_HOOKS = {3140981, 3141005, 3145133, 3140950, 3141020, 3133266, 3141150,
 TEST_STEPS = re.compile(r"^(setup_check_|test|health)", re.I)
 
 NOW = dt.datetime.now(dt.timezone.utc)
+try:
+    from zoneinfo import ZoneInfo
+    DENVER = ZoneInfo("America/Denver")
+except Exception:   # no tz database (bare Windows Python): Mountain Standard Time is close enough here
+    DENVER = dt.timezone(dt.timedelta(hours=-7))
+REVIEW_SLOTS = (("morning", dt.time(8, 45)), ("night", dt.time(21, 0)))   # when the PC reviews are scheduled
+REVIEW_GRACE = dt.timedelta(hours=3)
 results: list[tuple[str, str, str, str]] = []   # (section, level, check, detail)
 _cache: dict = {}
 
@@ -127,6 +134,42 @@ KEY_HINT = "the key this check uses can't read it (wrong value or missing permis
 def why(st):
     """Plain reason for a failed read, so a key problem isn't mistaken for a LeadLock problem."""
     return f"could not read (HTTP {st}): " + (KEY_HINT if st in (401, 403, 404) else "service error, retry later")
+
+
+def make_problem(st, d):
+    """One plain sentence for why Make can't be read, or None if it can."""
+    if st == 200:
+        return None
+    fix = ("make a new key in Make (Profile > API access > Add token) and save it as the MAKE_API_TOKEN secret "
+           "of the firstminutereply-monitor repo" if CLOUD else
+           "make a new key in Make (Profile > API access > Add token), then run "
+           "python scripts/leadlock_secrets.py set make_api_token")
+    if st == 401 and "expired" in json.dumps(d).lower():
+        return "Make API key expired: renew it. To fix: " + fix
+    if st in (401, 403):
+        return f"Make API key rejected (HTTP {st}): wrong value or missing a permission. To fix: " + fix
+    if st == 429:
+        return "Make's API request limit was hit: nothing is wrong, rerun the check in a minute"
+    return f"Make's API is not answering (HTTP {st}): retry later"
+
+
+def make_access():
+    """Checked once per run. None = Make can be read; otherwise the reason it can't."""
+    if "make_access" not in _cache:
+        st, d = make(f"/scenarios?teamId={TEAM}&pg[limit]=1")
+        _cache["make_access"] = make_problem(st, d)
+    return _cache["make_access"]
+
+
+MAKE_SKIPPED = "Make checks skipped until this is fixed (scenarios, run history, test lead, capacity, webhooks, deployed code)"
+
+
+def note_make_access(section):
+    """Add the single 'Make access' FAIL line once per run. Returns True if Make can't be read."""
+    problem = make_access()
+    if problem and not any(r[2] == "Make access" for r in results):
+        add(section, "FAIL", "Make access", f"{problem}. {MAKE_SKIPPED}. The scenarios themselves keep running.")
+    return bool(problem)
 
 
 def cached(key, fn):
@@ -232,11 +275,41 @@ def client_numbers(cl):
 
 
 # --------------------------------------------------------------------------- OPS
+def missed_reviews(now=None, days=7):
+    """Morning/Night Review slots in the last `days` days with no review file in the reports folder.
+
+    Returns None when there is nothing to compare against (no review files yet), else a list of
+    (date, slot) pairs, oldest first. A slot only counts once it is 3 hours overdue."""
+    now = (now or dt.datetime.now(DENVER)).astimezone(DENVER)
+    have, first = set(), None
+    for f in REPORTS.glob("review-*.md"):
+        m = re.fullmatch(r"review-(\d{4})-(\d{2})-(\d{2})-(morning|night)\.md", f.name)
+        if m:
+            d = dt.date(int(m[1]), int(m[2]), int(m[3]))
+            have.add((d, m[4]))
+            key = (d, [x for x, _ in REVIEW_SLOTS].index(m[4]))
+            first = key if first is None or key < first else first
+    if first is None:
+        return None
+    start = max(first[0], now.date() - dt.timedelta(days=days))
+    missed, d = [], start
+    while d <= now.date():
+        for i, (slot, at) in enumerate(REVIEW_SLOTS):
+            due = dt.datetime.combine(d, at, tzinfo=DENVER) + REVIEW_GRACE
+            if (d, i) >= first and due <= now and (d, slot) not in have:
+                missed.append((d, slot))
+        d += dt.timedelta(days=1)
+    return missed
+
+
 def ops():
     S = "ops"
     print("\n== OPS: automated, running, doing its job")
-    sc = cached("scenarios", scenarios)
-    if sc is None:
+    no_make = note_make_access(S)
+    sc = None if no_make else cached("scenarios", scenarios)
+    if no_make:
+        pass   # the "Make access" line covers every scenario
+    elif sc is None:
         add(S, "FAIL", "Make API", "could not list scenarios")
     else:
         for sid, (name, _, max_gap) in SCENARIOS.items():
@@ -293,17 +366,18 @@ def ops():
 
     # End-to-end proof: S11 sends a test lead through S3 (Claude, Airtable) every day at 8:00, checks it
     # arrived, then deletes it. It texts the owner "LeadLock daily check: ..." only when something failed.
-    s11 = [x for x in (cached("logs7294345", lambda: scenario_logs(7294345)) or [])
+    s11 = [] if no_make else [x for x in (cached("logs7294345", lambda: scenario_logs(7294345)) or [])
            if x.get("eventType") == "EXECUTION_END" and x.get("status") in (1, 2)
            and (ts(x.get("timestamp")) or NOW) >= NOW - dt.timedelta(hours=26)]
     msgs = cached("msgs", lambda: twilio_messages(client_numbers(cl)))
     problem = [x for x in msgs or [] if str(x.get("body", "")).startswith("LeadLock daily check")]
-    add(S, "PASS" if s11 and msgs is not None and not problem else "FAIL",
-        "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)",
-        "today's test lead passed" if s11 and msgs is not None and not problem
-        else ("S11 reported a problem: " + problem[0]["body"][:90] if problem
-              else ("S11 finished, but its alert texts couldn't be checked: Twilio " + why(_cache.get("twilio_status"))
-                    if s11 else "S11 did not finish in the last 26 h")))
+    if not no_make:   # without Make access S11's runs can't be read; the "Make access" line says why
+        add(S, "PASS" if s11 and msgs is not None and not problem else "FAIL",
+            "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)",
+            "today's test lead passed" if s11 and msgs is not None and not problem
+            else ("S11 reported a problem: " + problem[0]["body"][:90] if problem
+                  else ("S11 finished, but its alert texts couldn't be checked: Twilio " + why(_cache.get("twilio_status"))
+                        if s11 else "S11 did not finish in the last 26 h")))
 
     # Outcomes for real leads.
     real = [r for r in leads if r["fields"].get("client_id") not in ("leadlock-health",)
@@ -401,8 +475,10 @@ def ops():
     add(S, "PASS" if st == 200 else "FAIL", "Website up", f"HTTP {st}")
 
     # Capacity: one Make Core plan serves every client. Running out stops ALL clients' leads.
-    used = ops_last_30_days()
-    if used is None:
+    used = None if no_make else ops_last_30_days()
+    if no_make:
+        pass
+    elif used is None:
         add(S, "FAIL", "Make capacity", "could not read run history")
     else:
         t30, t7 = used
@@ -426,6 +502,15 @@ def ops():
 
     active = [c["fields"] for c in cl if c["fields"].get("active") and c["fields"].get("client_id") not in INTERNAL
               and not str(c["fields"].get("client_id", "")).startswith("test-")]
+    if not CLOUD:   # the PC's scheduled reviews save files locally; the cloud review can't see them
+        missed = missed_reviews()
+        if missed:
+            when = ", ".join(f"{d:%b} {d.day} {slot}" for d, slot in missed)
+            add(S, "WARN", "Morning and Night Reviews ran (last 7 days)",
+                f"missed since {missed[0][0]:%b} {missed[0][0].day}: {when}. The PC was probably off or the app closed then. "
+                "The emailed cloud review runs on GitHub and doesn't need the PC. Keep the app open around 8:45 AM and 9 PM")
+        elif missed is not None:
+            add(S, "PASS", "Morning and Night Reviews ran (last 7 days)", "none missed")
     add(S, "PASS", "Active paying clients", str(len(active)) + (
         " (first client: upgrade Airtable, turn on auto-recharge, S4 back to hourly)" if active else ""))
 
@@ -565,9 +650,12 @@ def security():
         f"{nb} base(s)" if st == 200 else why(st))
 
     # Make.
-    st, d = make(f"/hooks?teamId={TEAM}")
+    no_make = note_make_access(S)
+    st, d = (0, {}) if no_make else make(f"/hooks?teamId={TEAM}")
     hooks = d.get("hooks", []) if st == 200 else None
-    if hooks is None:
+    if no_make:
+        pass   # the "Make access" line covers webhooks, 'Data is confidential' and deployed code
+    elif hooks is None:
         add(S, "FAIL", "Make webhooks", "could not list")
     else:
         extra = [f"{h['name']} ({h['id']})" for h in hooks if h["id"] not in EXPECTED_HOOKS and not h.get("gone")]
@@ -577,7 +665,7 @@ def security():
                ([f"missing ids {sorted(missing)}"] if missing else []) + (["disabled: " + ", ".join(off)] if off else [])
         add(S, "FAIL" if prob else "PASS", "Only the expected Make webhooks exist", "; ".join(prob) or f"{len(hooks)} hooks, all expected")
     not_conf, drift = [], []
-    for sid, (name, fname, _) in SCENARIOS.items():
+    for sid, (name, fname, _) in ({} if no_make else SCENARIOS).items():
         bp = cached(f"bp{sid}", lambda sid=sid: blueprint(sid))
         if bp is None:
             drift.append(f"{name}: could not read")
@@ -588,10 +676,11 @@ def security():
         if local.exists():
             if fingerprint(bp["flow"]) != fingerprint(json.loads(local.read_text(encoding="utf-8"))["flow"]):
                 drift.append(name)
-    add(S, "FAIL" if not_conf else "PASS", "Every scenario has 'Data is confidential' on",
-        ", ".join(not_conf) or f"all {len(SCENARIOS)}")
-    add(S, "FAIL" if drift else "PASS", "Deployed scenarios match the reviewed code",
-        ("changed in Make outside the reviewed code: " + ", ".join(drift)) if drift else f"all {len(SCENARIOS)} identical (filters, mappings, gates)")
+    if not no_make:
+        add(S, "FAIL" if not_conf else "PASS", "Every scenario has 'Data is confidential' on",
+            ", ".join(not_conf) or f"all {len(SCENARIOS)}")
+        add(S, "FAIL" if drift else "PASS", "Deployed scenarios match the reviewed code",
+            ("changed in Make outside the reviewed code: " + ", ".join(drift)) if drift else f"all {len(SCENARIOS)} identical (filters, mappings, gates)")
 
     # Twilio.
     sid, hdr = twilio_hdr()
@@ -599,19 +688,26 @@ def security():
     st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/IncomingPhoneNumbers.json", headers=hdr)
     hook_urls = {}
     for hid in (3141020, 3141150):
-        hst, hd = make(f"/hooks/{hid}")
+        hst, hd = (0, {}) if no_make else make(f"/hooks/{hid}")
         hook_urls[hid] = hd.get("hook", {}).get("url") if hst == 200 else None
     wrong = []
     for n in d.get("incoming_phone_numbers", []) if st == 200 else []:
         for field, hid, what in (("sms_url", 3141020, "texts"), ("voice_url", 3141150, "calls")):
             url = n.get(field) or ""
             base, _, query = url.partition("?")
-            if base != hook_urls[hid]:
+            if no_make:   # can't read the exact webhook address: at least require a Make webhook on our region
+                if not base.startswith("https://hook.us2.make.com/"):
+                    wrong.append(f"{mask(n['phone_number'])} {what} go elsewhere")
+                elif "token=" not in query:
+                    wrong.append(f"{mask(n['phone_number'])} {what} webhook has no secret token")
+            elif base != hook_urls[hid]:
                 wrong.append(f"{mask(n['phone_number'])} {what} go elsewhere")
             elif "token=" not in query:   # S5/S7 reject calls without this shared token
                 wrong.append(f"{mask(n['phone_number'])} {what} webhook has no secret token")
     add(S, "FAIL" if wrong or st != 200 else "PASS", "Twilio numbers point only at LeadLock (S5 texts, S7 calls)",
-        "; ".join(wrong) if wrong else (f"{len(d.get('incoming_phone_numbers', []))} number(s) ok" if st == 200 else why(st)))
+        "; ".join(wrong) if wrong else (f"{len(d.get('incoming_phone_numbers', []))} number(s) ok"
+                                        + (" (basic check: Make access failed, exact webhook not compared)" if no_make else "")
+                                        if st == 200 else why(st)))
     st, d = v.call("https://voice.twilio.com/v1/DialingPermissions/Countries?LowRiskNumbersEnabled=true&PageSize=300", headers=hdr)
     countries = {c["iso_code"] for c in d.get("content", [])} if st == 200 else None
     add(S, "PASS" if countries is not None and countries <= {"US", "CA"} else "FAIL", "Outbound calls limited to US/Canada",
@@ -787,6 +883,8 @@ def golive(client_id):
     st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Balance.json", headers=hdr)
     bal = float(d.get("balance", 0)) if st == 200 else 0
     add(S, "PASS" if bal >= 20 else "FAIL", "Twilio balance at least $20", f"${bal:.2f}")
+    if note_make_access(S):
+        return
     sc = scenarios() or {}
     s4 = (sc.get(7294401) or {}).get("scheduling", {})
     add(S, "PASS" if s4.get("interval") == 3600 else "FAIL", "S4 follow-up back to every 60 minutes",

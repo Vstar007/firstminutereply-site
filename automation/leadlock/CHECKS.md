@@ -28,7 +28,7 @@ When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 
 
 | # | Name | What it does | Where its status comes from |
 |---|---|---|---|
-| 8 | **Ops Watch** | Is everything on, running without errors, and answering leads fast | `python scripts/leadlock_watch.py ops` |
+| 8 | **Ops Watch** | Is everything on, running without errors, and answering leads fast. Also flags any Morning or Night Review the PC missed in the last 7 days. If the Make API key has expired, it shows one "Make access" line that says so and skips the Make checks instead of failing each one | `python scripts/leadlock_watch.py ops` |
 | 9 | **Security Watch** | Is anything exposed or misconfigured: website, keys, Make, Twilio, client data, consent, email | `python scripts/leadlock_watch.py security` |
 | 10 | **First Client Watch** | Daily 9:21 AM: balance under $5, and when the first client row appears, reminds you to upgrade Airtable, turn on auto-recharge, and make the website repo private (GitHub Pro first) | Scheduled task `leadlock-first-client-airtable-upgrade`, last run |
 | 11 | **Clean Week** | Daily 5:13 PM until Dec 10: counts clean days for setup step 6.4 | Scheduled task `leadlock-a2p-approval-check`, last run |
