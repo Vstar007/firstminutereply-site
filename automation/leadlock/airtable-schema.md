@@ -70,7 +70,7 @@ The scenarios copy the client's details onto each lead, so S4 and S5 can work fr
 | `follow_up_count` | Number (integer) | S3 sets 0, S4 sets 1 |
 | `followed_up_at` | Single line text | S4 |
 | `last_reply` | Long text | S5 |
-| `contractor_note` | Single line text | S5: from the contractor's reply code (Booked / Called, no answer / Not a fit) |
+| `contractor_note` | Single line text | S5: from the contractor's reply code (Booked / Called, no answer / Not a fit). S7 writes "Text not delivered. Call them." when a missed-call text fails |
 | `contractor_note_at` | Single line text | S5 (ISO time) |
 | `replied_at` | Single line text | S5 |
 | `received_at` | Single line text | S1/S2 (ISO time the lead arrived) |

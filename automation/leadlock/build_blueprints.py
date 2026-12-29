@@ -1042,18 +1042,47 @@ def missed_call():
         '"consent_text":"Caller phoned the business; one reply text","consent_at":"' + m("now") + '",'
         '"received_at":"' + m("now") + '","logged_at":"' + m("now") + '","follow_up_count":1'
     )
-    after = b.router("Text back + notify + log", [
-        [b.twilio("Text the caller", CFG, "Messages",
-                  {"To": m("3.from"), "From": m("3.to"), "Body": text_back},
-                  onerror=b.on_fail(CFG, "S7", "text_back", **who))],
-        [b.twilio("Tell the contractor", CFG, "Messages",
-                  {"To": m(cf("owner_phone")), "From": m("3.to"),
-                   "Body": "MISSED CALL from " + m("3.from") + ". We texted them back. Call them, or watch "
-                           "for their reply here. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"},
-                  onerror=b.on_fail(CFG, "S7", "notify_contractor", **who))],
+    # Twilio accepting a text is not the same as the caller getting it: some internet (VoIP) numbers
+    # refuse it seconds later (error 30006). So wait, read the real result, then tell the contractor
+    # the truth. A failed send doesn't stop this route: the contractor must still hear about the call.
+    send = b.twilio("Text the caller", CFG, "Messages",
+                    {"To": m("3.from"), "From": m("3.to"), "Body": text_back},
+                    onerror=[b.alert(CFG, "S7", "text_back",
+                                     "text_back failed; the contractor was told to call this person", **who),
+                             b.resume({"statusCode": "0", "data": ""})])
+    wait = b.mod("util:FunctionSleep", 1, {"duration": 10}, label="Wait 10s for delivery")
+    check = b.http("Was the text delivered?",
+                   "https://api.twilio.com/2010-04-01/Accounts/" + m(f"{CFG}.twilio_sid") + "/Messages/"
+                   + m(f"{send['id']}.data.sid") + ".json", "get", basic=twilio_auth(CFG), timeout="10",
+                   onerror=[b.resume({"statusCode": "0", "data": ""})])
+    sid, state = f"{send['id']}.data.sid", f"{check['id']}.data.status"
+    result = b.setvars("Text result", {"text": m(
+        f'if(ifempty({sid};"none") = "none"; "failed"; if({state} = "delivered"; "delivered"; '
+        f'if({state} = "undelivered"; "failed"; if({state} = "failed"; "failed"; "sent"))))')})
+    Rs = f"{result['id']}.text"
+    tell = b.twilio("Tell the contractor", CFG, "Messages",
+                    {"To": m(cf("owner_phone")), "From": m("3.to"),
+                     "Body": "MISSED CALL from " + m("3.from") + ". "
+                             + m(f'if({Rs} = "failed"; "Our text did NOT go through. Call them now."; '
+                                 f'if({Rs} = "delivered"; "We texted them back. Call them, or watch for their reply here."; '
+                                 f'"We sent them a text, delivery not confirmed yet. Call them to be safe."))')
+                             + " Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"},
+                    onerror=b.on_fail(CFG, "S7", "notify_contractor", **who))
+    find = b.airtable("Find the lead just logged", "get", "/Leads", CFG, qs={
+        "filterByFormula": "AND({phone}='" + m("3.from") + "',{client_id}='" + m(cf("client_id"))
+                           + "',{source}='missed_call')",
+        "sort[0][field]": "created_at", "sort[0][direction]": "desc", "maxRecords": "1"},
+        filter=filt("Text did not go through", [cond(m(Rs), "text:equal", "failed")]))
+    F = f"{find['id']}.data.records"
+    note = b.airtable("Note: text not delivered", "patch", "/Leads/" + m(f"{F}[1].id"), CFG,
+                      body='{"fields":{"contractor_note":"Text not delivered. Call them."}}',
+                      filter=filt("Lead found", [cond(m(f"length({F})"), "number:greater", "0")]))
+    # Logged first, so a caller who rings again during the wait isn't texted twice.
+    after = b.router("Log + text back + notify", [
         [b.airtable("Log lead to Airtable", "post", "/Leads", CFG,
                     body='{"typecast":true,"records":[{"fields":{' + lead_fields + '}}]}',
                     onerror=b.on_fail(CFG, "S7", "airtable_log", **who))],
+        [send, wait, check, result, tell, find, note],
     ])
     flow = [trig, cfg, v, client, b.router("Which call stage?", [
         [dial],
