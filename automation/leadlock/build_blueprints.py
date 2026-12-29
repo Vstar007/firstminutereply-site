@@ -990,7 +990,20 @@ def missed_call():
                      '<Response><Dial timeout="20" action="' + base + 'after"><Number url="' + base + 'screen">'
                      + m(f"ifempty({cf('forward_phone')};{cf('owner_phone')})") + "</Number></Dial></Response>",
                      "text/xml")
-    dial["filter"] = filt("New call for an active client", [has_client, no_stage, cond(m("3.status"), "notexist")])
+    # Spam gate, on FirstMinuteReply's own line only: the caller presses a key before the phone rings.
+    # Robocalls don't, so they get no ring, no text and no lead (the Twilio call log keeps the number).
+    # Never on client lines: a homeowner with an emergency must ring straight through. Twilio calls the
+    # action URL only after a key press, and any key counts, so a mis-press still connects.
+    own_line = m(cf("client_id"))
+    new_call = [has_client, no_stage, cond(m("3.status"), "notexist")]
+    ask = '<Gather numDigits="1" timeout="6" action="' + base + 'caller"><Say>'
+    gate = b.respond("Own line: ask the caller to press 1",
+                     "<Response>" + ask + "Thanks for calling First Minute Reply. Press 1 to be connected.</Say></Gather>"
+                     + ask + "Please press 1 to be connected.</Say></Gather><Hangup/></Response>", "text/xml")
+    gate["filter"] = filt("New call to our own line", new_call + [cond(own_line, "text:equal", "firstminutereply")])
+    dial["filter"] = filt("Client line, or our caller pressed a key",
+                          new_call + [cond(own_line, "text:notequal", "firstminutereply")],
+                          [has_client, is_stage("caller")])
     screen = b.respond("Ask the contractor to press 1",
                        '<Response><Gather numDigits="1" timeout="8" action="' + base + 'accept">'
                        "<Say>New call from your business line. Press 1 to take it.</Say></Gather><Hangup/></Response>",
@@ -1107,6 +1120,7 @@ def missed_call():
                   onerror=b.on_fail(CFG, "S7", "notify_contractor", **who))],
     ])
     flow = [trig, cfg, v, client, b.router("Which call stage?", [
+        [gate],
         [dial],
         [screen],
         [connect],

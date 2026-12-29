@@ -166,7 +166,7 @@ MAKE_ORG = 8224959
 # Things that stop working on a date. Each one keeps showing until its date here is moved, so a missed
 # reminder can't pass quietly (on Dec 26 2026 the support@ mailbox lapsed that way). None = date not known.
 RENEWALS = [
-    ("support@ mailbox (Namecheap)", None, "it is the contact address on the website: confirm it is paid and on auto-renew"),
+    ("support@ mailbox (Namecheap)", dt.date(2027, 12, 29), "it is the contact address on the website: renew it"),
     ("Facebook connection in Make", dt.date(2027, 2, 2), "reconnect it or Facebook leads stop"),
     ("90-day key rotation", dt.date(2027, 2, 23), "rotate the API keys"),
     ("Colorado periodic report", dt.date(2027, 7, 31), "file it to keep the LLC in good standing"),
@@ -181,6 +181,14 @@ def domain_expiry():
         return None
     return next((x.date() for x in (ts(e.get("eventDate")) for e in d.get("events", [])
                                     if e.get("eventAction") == "expiration") if x), None)
+
+
+def screened_out(calls, since):
+    """Callers to our own line who never pressed a key, so the phone never rang (S7 spam gate).
+    A connected call has a second, forwarded leg whose parent is the caller's call."""
+    rang = {c.get("parent_call_sid") for c in calls if c.get("parent_call_sid")}
+    return [c for c in calls if c.get("direction") == "inbound" and c.get("sid") not in rang
+            and (ts(c.get("date_created")) or since) > since]
 
 
 def renewal_lines(items, today):
@@ -550,6 +558,19 @@ def ops():
         else:
             add(S, "WARN", "Make subscription paid",
                 f"could not read billing (HTTP {st1}/{st2}): check Make > Subscription yourself")
+
+    try:
+        sid, hdr = twilio_hdr()
+        st, d = v.call(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json?PageSize=200", headers=hdr)
+        out = screened_out(d["calls"], NOW - dt.timedelta(hours=72)) if st == 200 else None
+    except Exception:
+        out = None
+    if out is None:
+        add(S, "WARN", "Callers who didn't press 1 (72 h)", "could not read the call log")
+    else:
+        nums = sorted({c["from"] for c in out})
+        add(S, "PASS", "Callers who didn't press 1 (72 h)",
+            f"{len(out)} call(s), likely spam: {', '.join(nums[:8])}" if nums else "none")
 
     renewals = RENEWALS + [("firstminutereply.com domain", domain_expiry(),
                             "without it the website and email stop: check auto-renew at Namecheap")]

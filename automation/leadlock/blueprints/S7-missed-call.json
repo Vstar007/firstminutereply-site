@@ -137,7 +137,7 @@
       },
       "onerror": [
         {
-          "id": 41,
+          "id": 42,
           "module": "http:ActionSendData",
           "version": 3,
           "parameters": {
@@ -172,7 +172,7 @@
           }
         },
         {
-          "id": 42,
+          "id": 43,
           "module": "builtin:Break",
           "version": 1,
           "parameters": {},
@@ -191,7 +191,7 @@
       ]
     },
     {
-      "id": 40,
+      "id": 41,
       "module": "builtin:BasicRouter",
       "version": 1,
       "parameters": {},
@@ -204,6 +204,58 @@
         }
       },
       "routes": [
+        {
+          "flow": [
+            {
+              "id": 6,
+              "module": "gateway:WebhookRespond",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "status": 200,
+                "body": "<Response><Gather numDigits=\"1\" timeout=\"6\" action=\"{{2.missed_call_url}}?token={{2.twilio_inbound_token}}&amp;stage=caller\"><Say>Thanks for calling First Minute Reply. Press 1 to be connected.</Say></Gather><Gather numDigits=\"1\" timeout=\"6\" action=\"{{2.missed_call_url}}?token={{2.twilio_inbound_token}}&amp;stage=caller\"><Say>Please press 1 to be connected.</Say></Gather><Hangup/></Response>",
+                "headers": [
+                  {
+                    "key": "Content-Type",
+                    "value": "text/xml"
+                  }
+                ]
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1500,
+                  "y": 0,
+                  "name": "Own line: ask the caller to press 1"
+                }
+              },
+              "filter": {
+                "name": "New call to our own line",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.stage}}",
+                      "o": "notexist"
+                    },
+                    {
+                      "a": "{{3.status}}",
+                      "o": "notexist"
+                    },
+                    {
+                      "a": "{{4.data.records[1].fields.client_id}}",
+                      "o": "text:equal",
+                      "b": "firstminutereply"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
         {
           "flow": [
             {
@@ -224,12 +276,12 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 0,
+                  "y": 400,
                   "name": "Ring the contractor"
                 }
               },
               "filter": {
-                "name": "New call for an active client",
+                "name": "Client line, or our caller pressed a key",
                 "conditions": [
                   [
                     {
@@ -244,6 +296,23 @@
                     {
                       "a": "{{3.status}}",
                       "o": "notexist"
+                    },
+                    {
+                      "a": "{{4.data.records[1].fields.client_id}}",
+                      "o": "text:notequal",
+                      "b": "firstminutereply"
+                    }
+                  ],
+                  [
+                    {
+                      "a": "{{length(4.data.records)}}",
+                      "o": "number:greater",
+                      "b": "0"
+                    },
+                    {
+                      "a": "{{3.stage}}",
+                      "o": "text:equal",
+                      "b": "caller"
                     }
                   ]
                 ]
@@ -254,7 +323,7 @@
         {
           "flow": [
             {
-              "id": 6,
+              "id": 7,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -271,7 +340,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 400,
+                  "y": 800,
                   "name": "Ask the contractor to press 1"
                 }
               },
@@ -293,7 +362,7 @@
         {
           "flow": [
             {
-              "id": 7,
+              "id": 8,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -310,7 +379,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 800,
+                  "y": 1200,
                   "name": "Pressed 1: connect"
                 }
               },
@@ -337,7 +406,7 @@
         {
           "flow": [
             {
-              "id": 8,
+              "id": 9,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -354,7 +423,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 1200,
+                  "y": 1600,
                   "name": "No 1: hang up that leg"
                 }
               },
@@ -381,7 +450,7 @@
         {
           "flow": [
             {
-              "id": 9,
+              "id": 10,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -398,7 +467,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 1600,
+                  "y": 2000,
                   "name": "Tell the caller we will text"
                 }
               },
@@ -447,7 +516,7 @@
         {
           "flow": [
             {
-              "id": 11,
+              "id": 12,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -491,7 +560,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 2000,
+                  "y": 2400,
                   "name": "Already texted this caller today?"
                 }
               },
@@ -536,7 +605,7 @@
               },
               "onerror": [
                 {
-                  "id": 43,
+                  "id": 44,
                   "module": "http:ActionSendData",
                   "version": 3,
                   "parameters": {
@@ -565,13 +634,13 @@
                   "metadata": {
                     "designer": {
                       "x": 1500,
-                      "y": 2200,
+                      "y": 2600,
                       "name": "Alert S6: already_texted_this_caller_today"
                     }
                   }
                 },
                 {
-                  "id": 44,
+                  "id": 45,
                   "module": "builtin:Break",
                   "version": 1,
                   "parameters": {},
@@ -583,14 +652,14 @@
                   "metadata": {
                     "designer": {
                       "x": 1800,
-                      "y": 2200
+                      "y": 2600
                     }
                   }
                 }
               ]
             },
             {
-              "id": 12,
+              "id": 13,
               "module": "http:ActionSendData",
               "version": 3,
               "parameters": {
@@ -624,7 +693,7 @@
               "metadata": {
                 "designer": {
                   "x": 1800,
-                  "y": 2000,
+                  "y": 2400,
                   "name": "Twilio Lookup (mobile?)"
                 }
               },
@@ -633,7 +702,7 @@
                 "conditions": [
                   [
                     {
-                      "a": "{{length(11.data.records)}}",
+                      "a": "{{length(12.data.records)}}",
                       "o": "number:equal",
                       "b": "0"
                     }
@@ -642,7 +711,7 @@
               },
               "onerror": [
                 {
-                  "id": 13,
+                  "id": 14,
                   "module": "builtin:Resume",
                   "version": 1,
                   "parameters": {},
@@ -653,14 +722,14 @@
                   "metadata": {
                     "designer": {
                       "x": 1800,
-                      "y": 2200
+                      "y": 2600
                     }
                   }
                 }
               ]
             },
             {
-              "id": 39,
+              "id": 40,
               "module": "builtin:BasicRouter",
               "version": 1,
               "parameters": {},
@@ -668,7 +737,7 @@
               "metadata": {
                 "designer": {
                   "x": 2100,
-                  "y": 2000,
+                  "y": 2400,
                   "name": "Can this number get texts?"
                 }
               },
@@ -676,7 +745,7 @@
                 {
                   "flow": [
                     {
-                      "id": 14,
+                      "id": 15,
                       "module": "util:SetVariables",
                       "version": 1,
                       "parameters": {},
@@ -691,7 +760,7 @@
                       "metadata": {
                         "designer": {
                           "x": 2400,
-                          "y": 2000,
+                          "y": 2400,
                           "name": "Mobile caller"
                         }
                       },
@@ -700,12 +769,12 @@
                         "conditions": [
                           [
                             {
-                              "a": "{{12.data.valid}}",
+                              "a": "{{13.data.valid}}",
                               "o": "text:equal",
                               "b": "true"
                             },
                             {
-                              "a": "{{12.data.line_type_intelligence.type}}",
+                              "a": "{{13.data.line_type_intelligence.type}}",
                               "o": "text:notequal",
                               "b": "landline"
                             }
@@ -714,7 +783,7 @@
                       }
                     },
                     {
-                      "id": 30,
+                      "id": 31,
                       "module": "builtin:BasicRouter",
                       "version": 1,
                       "parameters": {},
@@ -722,7 +791,7 @@
                       "metadata": {
                         "designer": {
                           "x": 2700,
-                          "y": 2000,
+                          "y": 2400,
                           "name": "Log + text back + notify"
                         }
                       },
@@ -730,7 +799,7 @@
                         {
                           "flow": [
                             {
-                              "id": 29,
+                              "id": 30,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -763,13 +832,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2000,
+                                  "y": 2400,
                                   "name": "Log lead to Airtable"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 27,
+                                  "id": 28,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -798,13 +867,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 2200,
+                                      "y": 2600,
                                       "name": "Alert S6: airtable_log"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 28,
+                                  "id": 29,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -816,7 +885,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 2200
+                                      "y": 2600
                                     }
                                   }
                                 }
@@ -827,7 +896,7 @@
                         {
                           "flow": [
                             {
-                              "id": 17,
+                              "id": 18,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -869,13 +938,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Text the caller"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 15,
+                                  "id": 16,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -904,13 +973,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: text_back"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 16,
+                                  "id": 17,
                                   "module": "builtin:Resume",
                                   "version": 1,
                                   "parameters": {},
@@ -921,14 +990,14 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
                               ]
                             },
                             {
-                              "id": 18,
+                              "id": 19,
                               "module": "util:FunctionSleep",
                               "version": 1,
                               "parameters": {},
@@ -938,13 +1007,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3300,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Wait 10s for delivery"
                                 }
                               }
                             },
                             {
-                              "id": 20,
+                              "id": 21,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -952,7 +1021,7 @@
                                 "useNewZLibDeCompress": true
                               },
                               "mapper": {
-                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages/{{17.data.sid}}.json",
+                                "url": "https://api.twilio.com/2010-04-01/Accounts/{{2.twilio_sid}}/Messages/{{18.data.sid}}.json",
                                 "serializeUrl": false,
                                 "method": "get",
                                 "headers": [],
@@ -973,13 +1042,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3600,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Was the text delivered?"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 19,
+                                  "id": 20,
                                   "module": "builtin:Resume",
                                   "version": 1,
                                   "parameters": {},
@@ -990,14 +1059,14 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3600,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
                               ]
                             },
                             {
-                              "id": 21,
+                              "id": 22,
                               "module": "util:SetVariables",
                               "version": 1,
                               "parameters": {},
@@ -1005,20 +1074,20 @@
                                 "variables": [
                                   {
                                     "name": "text",
-                                    "value": "{{if(ifempty(17.data.sid;\"none\") = \"none\"; \"failed\"; if(20.data.status = \"delivered\"; \"delivered\"; if(20.data.status = \"undelivered\"; \"failed\"; if(20.data.status = \"failed\"; \"failed\"; \"sent\"))))}}"
+                                    "value": "{{if(ifempty(18.data.sid;\"none\") = \"none\"; \"failed\"; if(21.data.status = \"delivered\"; \"delivered\"; if(21.data.status = \"undelivered\"; \"failed\"; if(21.data.status = \"failed\"; \"failed\"; \"sent\"))))}}"
                                   }
                                 ]
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 3900,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Text result"
                                 }
                               }
                             },
                             {
-                              "id": 24,
+                              "id": 25,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1053,20 +1122,20 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "MISSED CALL from {{3.from}}. {{if(21.text = \"failed\"; \"Our text did NOT go through. Call them now.\"; if(21.text = \"delivered\"; \"We texted them back. Call them, or watch for their reply here.\"; \"We sent them a text, delivery not confirmed yet. Call them to be safe.\"))}} Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
+                                    "value": "MISSED CALL from {{3.from}}. {{if(22.text = \"failed\"; \"Our text did NOT go through. Call them now.\"; if(22.text = \"delivered\"; \"We texted them back. Call them, or watch for their reply here.\"; \"We sent them a text, delivery not confirmed yet. Call them to be safe.\"))}} Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
                                   }
                                 ]
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 4200,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Tell the contractor"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 22,
+                                  "id": 23,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1095,13 +1164,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 4200,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: notify_contractor"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 23,
+                                  "id": 24,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1113,14 +1182,14 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 4500,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
                               ]
                             },
                             {
-                              "id": 25,
+                              "id": 26,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1168,7 +1237,7 @@
                               "metadata": {
                                 "designer": {
                                   "x": 4500,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Find the lead just logged"
                                 }
                               },
@@ -1177,7 +1246,7 @@
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{21.text}}",
+                                      "a": "{{22.text}}",
                                       "o": "text:equal",
                                       "b": "failed"
                                     }
@@ -1186,7 +1255,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 45,
+                                  "id": 46,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1215,13 +1284,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 4500,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: find_the_lead_just_logged"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 46,
+                                  "id": 47,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1233,14 +1302,14 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 4800,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
                               ]
                             },
                             {
-                              "id": 26,
+                              "id": 27,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1248,7 +1317,7 @@
                                 "useNewZLibDeCompress": true
                               },
                               "mapper": {
-                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{25.data.records[1].id}}",
+                                "url": "https://api.airtable.com/v0/{{2.airtable_base_id}}/Leads/{{26.data.records[1].id}}",
                                 "serializeUrl": false,
                                 "method": "patch",
                                 "headers": [
@@ -1273,7 +1342,7 @@
                               "metadata": {
                                 "designer": {
                                   "x": 4800,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Note: text not delivered"
                                 }
                               },
@@ -1282,7 +1351,7 @@
                                 "conditions": [
                                   [
                                     {
-                                      "a": "{{length(25.data.records)}}",
+                                      "a": "{{length(26.data.records)}}",
                                       "o": "number:greater",
                                       "b": "0"
                                     }
@@ -1291,7 +1360,7 @@
                               },
                               "onerror": [
                                 {
-                                  "id": 47,
+                                  "id": 48,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1320,13 +1389,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 4800,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: note_text_not_delivered"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 48,
+                                  "id": 49,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1338,7 +1407,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 5100,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
@@ -1353,7 +1422,7 @@
                 {
                   "flow": [
                     {
-                      "id": 31,
+                      "id": 32,
                       "module": "util:SetVariables",
                       "version": 1,
                       "parameters": {},
@@ -1361,14 +1430,14 @@
                         "variables": [
                           {
                             "name": "why",
-                            "value": "{{if(12.data.line_type_intelligence.type = \"landline\"; \"a landline, so we could not text them\"; \"a number we could not text\")}}"
+                            "value": "{{if(13.data.line_type_intelligence.type = \"landline\"; \"a landline, so we could not text them\"; \"a number we could not text\")}}"
                           }
                         ]
                       },
                       "metadata": {
                         "designer": {
                           "x": 2400,
-                          "y": 2400,
+                          "y": 2800,
                           "name": "Not a mobile"
                         }
                       },
@@ -1377,20 +1446,20 @@
                         "conditions": [
                           [
                             {
-                              "a": "{{12.data.line_type_intelligence.type}}",
+                              "a": "{{13.data.line_type_intelligence.type}}",
                               "o": "text:equal",
                               "b": "landline"
                             }
                           ],
                           [
                             {
-                              "a": "{{12.data.valid}}",
+                              "a": "{{13.data.valid}}",
                               "o": "notexist"
                             }
                           ],
                           [
                             {
-                              "a": "{{12.data.valid}}",
+                              "a": "{{13.data.valid}}",
                               "o": "text:notequal",
                               "b": "true"
                             }
@@ -1399,7 +1468,7 @@
                       }
                     },
                     {
-                      "id": 38,
+                      "id": 39,
                       "module": "builtin:BasicRouter",
                       "version": 1,
                       "parameters": {},
@@ -1407,7 +1476,7 @@
                       "metadata": {
                         "designer": {
                           "x": 2700,
-                          "y": 2400,
+                          "y": 2800,
                           "name": "Log + tell the contractor"
                         }
                       },
@@ -1415,7 +1484,7 @@
                         {
                           "flow": [
                             {
-                              "id": 34,
+                              "id": 35,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1448,13 +1517,13 @@
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2400,
+                                  "y": 2800,
                                   "name": "Log landline call to Airtable"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 32,
+                                  "id": 33,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1483,13 +1552,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 2600,
+                                      "y": 3000,
                                       "name": "Alert S6: airtable_log"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 33,
+                                  "id": 34,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1501,7 +1570,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 2600
+                                      "y": 3000
                                     }
                                   }
                                 }
@@ -1512,7 +1581,7 @@
                         {
                           "flow": [
                             {
-                              "id": 37,
+                              "id": 38,
                               "module": "http:ActionSendData",
                               "version": 3,
                               "parameters": {
@@ -1547,20 +1616,20 @@
                                   },
                                   {
                                     "key": "Body",
-                                    "value": "MISSED CALL from {{3.from}}. It is {{31.why}}. Call them now. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
+                                    "value": "MISSED CALL from {{3.from}}. It is {{32.why}}. Call them now. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"
                                   }
                                 ]
                               },
                               "metadata": {
                                 "designer": {
                                   "x": 3000,
-                                  "y": 2800,
+                                  "y": 3200,
                                   "name": "Tell the contractor: call them"
                                 }
                               },
                               "onerror": [
                                 {
-                                  "id": 35,
+                                  "id": 36,
                                   "module": "http:ActionSendData",
                                   "version": 3,
                                   "parameters": {
@@ -1589,13 +1658,13 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3000,
-                                      "y": 3000,
+                                      "y": 3400,
                                       "name": "Alert S6: notify_contractor"
                                     }
                                   }
                                 },
                                 {
-                                  "id": 36,
+                                  "id": 37,
                                   "module": "builtin:Break",
                                   "version": 1,
                                   "parameters": {},
@@ -1607,7 +1676,7 @@
                                   "metadata": {
                                     "designer": {
                                       "x": 3300,
-                                      "y": 3000
+                                      "y": 3400
                                     }
                                   }
                                 }
@@ -1626,7 +1695,7 @@
         {
           "flow": [
             {
-              "id": 10,
+              "id": 11,
               "module": "gateway:WebhookRespond",
               "version": 1,
               "parameters": {},
@@ -1643,7 +1712,7 @@
               "metadata": {
                 "designer": {
                   "x": 1500,
-                  "y": 2400,
+                  "y": 2800,
                   "name": "Call ended"
                 }
               },
