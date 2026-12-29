@@ -161,6 +161,34 @@ def make_access():
     return _cache["make_access"]
 
 
+MAKE_ORG = 8224959
+
+
+def make_billing(sub, payments):
+    """(level, detail) for the Make plan. If Make goes unpaid, every scenario stops, for every client.
+    Make still says status "OK" and keeps running during the grace period after a failed payment,
+    so look at the grace deadline and the newest invoice, not just the status. Never prints the
+    payment link."""
+    product, status = sub.get("product") or {}, sub.get("status") or {}
+    last = max(payments or [], key=lambda p: str(p.get("created") or ""), default={})
+    due = ts((product.get("gracePeriod") or {}).get("dueDate"))
+    failed = str(last.get("status_name") or "").lower() in ("failed", "unpaid", "uncollectible", "past due")
+    if due or failed:
+        made = ts(last.get("created")) if failed else None
+        return "FAIL", ("payment" + (f" of ${last.get('amount_total')}" if failed else "") + " failed"
+                        + (f" on {made.astimezone(DENVER):%b %d}" if made else "") + ". Pay "
+                        + (f"by {due.astimezone(DENVER):%b %d, %I:%M %p} ({(due - NOW).days} day(s) left)" if due else "now")
+                        + " or Make suspends the account and EVERY scenario stops. Sign in to Make > Subscription")
+    if product.get("isSubscriptionPaused") or status.get("isCancellationPending") or product.get("cancellationIntent"):
+        return "FAIL", "the subscription is paused or being cancelled. Every scenario depends on it"
+    if status.get("statusName") != "OK":
+        return "FAIL", f"Make reports the subscription as {status.get('statusName') or 'unknown'}"
+    if not status.get("hasPaymentMethod"):
+        return "WARN", "no card on file, so the next bill will fail"
+    nxt = ts(product.get("nextBill"))
+    return "PASS", "paid" + (f"; next bill {nxt.astimezone(DENVER):%b %d}" if nxt else "")
+
+
 MAKE_SKIPPED = "Make checks skipped until this is fixed (scenarios, run history, test lead, capacity, webhooks, deployed code)"
 
 
@@ -473,6 +501,16 @@ def ops():
     add(S, "PASS" if st == 200 else "FAIL", "Resend key", f"HTTP {st}")
     st, _ = v.call(SITE + "/")
     add(S, "PASS" if st == 200 else "FAIL", "Website up", f"HTTP {st}")
+
+    if not no_make:
+        st1, sub = make(f"/organizations/{MAKE_ORG}/subscription")
+        st2, pay = make(f"/organizations/{MAKE_ORG}/payments")
+        if st1 == 200 and st2 == 200:
+            level, detail = make_billing(sub or {}, (pay or {}).get("payments"))
+            add(S, level, "Make subscription paid", detail)
+        else:
+            add(S, "WARN", "Make subscription paid",
+                f"could not read billing (HTTP {st1}/{st2}): check Make > Subscription yourself")
 
     # Capacity: one Make Core plan serves every client. Running out stops ALL clients' leads.
     used = None if no_make else ops_last_30_days()
