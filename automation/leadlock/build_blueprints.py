@@ -1001,7 +1001,8 @@ def missed_call():
     reject = b.respond("No 1: hang up that leg", "<Response><Hangup/></Response>", "text/xml")
     reject["filter"] = filt("Contractor did not press 1", [is_stage("accept"), cond(m("3.digits"), "text:notequal", "1")])
     goodbye = b.respond("Tell the caller we will text",
-                        "<Response><Say>Sorry we missed your call. We will text you right away.</Say></Response>",
+                        "<Response><Say>Sorry we missed your call. If you are on a cell phone, we will text you "
+                        "right away.</Say></Response>",
                         "text/xml")
     goodbye["filter"] = filt("Nobody answered", *missed_groups)
     done = b.respond("Call ended", "<Response></Response>", "text/xml")
@@ -1031,17 +1032,18 @@ def missed_call():
     text_back = ("Hi, this is " + biz + ". Sorry we missed your call! What can we help you with? "
                  "Reply here and we will get right back to you. Reply STOP to opt out.")
     who = {"phone": m("3.from"), "client": m(cf("client_id"))}
-    lead_fields = (
+    lead_base = (
         '"name":"Missed caller","phone":"' + m("3.from") + '","source":"missed_call",'
         '"service":"Missed phone call","client_id":"' + m(cf("client_id")) + '",'
         '"client":["' + m(f"{C}.data.records[1].id") + '"],"business_name":"' + biz + '",'
         '"twilio_from":"' + m("3.to") + '","owner_phone":"' + m(cf("owner_phone")) + '",'
         '"owner_email":"' + m(cf("owner_email")) + '","from_email":"' + m(cf("from_email")) + '",'
         '"booking_phone":"' + m(cf("booking_phone")) + '","timezone":"' + m(cf("timezone")) + '",'
-        '"status":"Contacted","sms_text":"' + text_back + '","ai_used":"false","sms_ok":"true",'
-        '"consent_text":"Caller phoned the business; one reply text","consent_at":"' + m("now") + '",'
+        '"status":"Contacted","ai_used":"false",'
         '"received_at":"' + m("now") + '","logged_at":"' + m("now") + '","follow_up_count":1'
     )
+    lead_fields = (lead_base + ',"sms_text":"' + text_back + '","sms_ok":"true",'
+                   '"consent_text":"Caller phoned the business; one reply text","consent_at":"' + m("now") + '"')
     # Twilio accepting a text is not the same as the caller getting it: some internet (VoIP) numbers
     # refuse it seconds later (error 30006). So wait, read the real result, then tell the contractor
     # the truth. A failed send doesn't stop this route: the contractor must still hear about the call.
@@ -1084,13 +1086,33 @@ def missed_call():
                     onerror=b.on_fail(CFG, "S7", "airtable_log", **who))],
         [send, wait, check, result, tell, find, note],
     ])
+    # Landlines (and numbers Twilio can't look up) are never texted, but the contractor must still
+    # hear about the call, or it is lost. sms_ok stays false: no text was sent.
+    line = f"{L}.data.line_type_intelligence.type"
+    not_mobile = b.setvars("Not a mobile", {
+        "why": m(f'if({line} = "landline"; "a landline, so we could not text them"; '
+                 '"a number we could not text")')},
+        filter=filt("Caller can't be texted", [cond(m(line), "text:equal", "landline")],
+                    [cond(m(f"{L}.data.valid"), "notexist")],
+                    [cond(m(f"{L}.data.valid"), "text:notequal", "true")]))
+    no_text = b.router("Log + tell the contractor", [
+        [b.airtable("Log landline call to Airtable", "post", "/Leads", CFG,
+                    body='{"typecast":true,"records":[{"fields":{' + lead_base
+                         + ',"sms_ok":"false","contractor_note":"Not texted. Call them."}}]}',
+                    onerror=b.on_fail(CFG, "S7", "airtable_log", **who))],
+        [b.twilio("Tell the contractor: call them", CFG, "Messages",
+                  {"To": m(cf("owner_phone")), "From": m("3.to"),
+                   "Body": "MISSED CALL from " + m("3.from") + ". It is " + m(f"{not_mobile['id']}.why")
+                           + ". Call them now. Reply 1=booked 2=no answer 3=not a fit + last 4 of their phone"},
+                  onerror=b.on_fail(CFG, "S7", "notify_contractor", **who))],
+    ])
     flow = [trig, cfg, v, client, b.router("Which call stage?", [
         [dial],
         [screen],
         [connect],
         [reject],
         [goodbye],
-        [recent, lookup, mobile_ok, after],
+        [recent, lookup, b.router("Can this number get texts?", [[mobile_ok, after], [not_mobile, no_text]])],
         [done],
     ])]
     return b.build(flow)
