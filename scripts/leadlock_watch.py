@@ -163,6 +163,45 @@ def make_access():
 
 MAKE_ORG = 8224959
 
+# Things that stop working on a date. Each one keeps showing until its date here is moved, so a missed
+# reminder can't pass quietly (on Dec 26 2026 the support@ mailbox lapsed that way). None = date not known.
+RENEWALS = [
+    ("support@ mailbox (Namecheap)", None, "it is the contact address on the website: confirm it is paid and on auto-renew"),
+    ("Facebook connection in Make", dt.date(2027, 2, 2), "reconnect it or Facebook leads stop"),
+    ("90-day key rotation", dt.date(2027, 2, 23), "rotate the API keys"),
+    ("Colorado periodic report", dt.date(2027, 7, 31), "file it to keep the LLC in good standing"),
+    ("Make API key", dt.date(2027, 12, 11), "renew it or the checks go blind"),
+]
+
+
+def domain_expiry():
+    """The website domain's real expiry date from the public .com registry, or None."""
+    st, d = v.call("https://rdap.verisign.com/com/v1/domain/firstminutereply.com")
+    if st != 200 or not isinstance(d, dict):
+        return None
+    return next((x.date() for x in (ts(e.get("eventDate")) for e in d.get("events", [])
+                                    if e.get("eventAction") == "expiration") if x), None)
+
+
+def renewal_lines(items, today):
+    """[(level, name, detail)]: WARN from 14 days out or if the date isn't known, FAIL from 3 days out and
+    every day after until the date is updated. One PASS line when nothing is close."""
+    out = []
+    for name, due, what in items:
+        if due is None:
+            out.append(("WARN", f"Renewal: {name}", f"renewal date not recorded: {what}, then tell Claude the date"))
+            continue
+        left = (due - today).days
+        if left <= 14:
+            when = f"due in {left} day(s)" if left > 0 else ("due TODAY" if left == 0 else f"{-left} day(s) OVERDUE")
+            out.append(("FAIL" if left <= 3 else "WARN", f"Renewal: {name}", f"{when} ({due:%b %d %Y}): {what}"))
+    dated = [(d, n) for n, d, _ in items if d and (d - today).days > 14]
+    if dated:
+        d, n = min(dated)
+        out.append(("PASS", "Renewal: next one", f"{n}, {d:%b %d %Y}"))
+    return out
+
+
 
 def make_billing(sub, payments):
     """(level, detail) for the Make plan. If Make goes unpaid, every scenario stops, for every client.
@@ -511,6 +550,11 @@ def ops():
         else:
             add(S, "WARN", "Make subscription paid",
                 f"could not read billing (HTTP {st1}/{st2}): check Make > Subscription yourself")
+
+    renewals = RENEWALS + [("firstminutereply.com domain", domain_expiry(),
+                            "without it the website and email stop: check auto-renew at Namecheap")]
+    for level, name, detail in renewal_lines(renewals, NOW.astimezone(DENVER).date()):
+        add(S, level, name, detail)
 
     # Capacity: one Make Core plan serves every client. Running out stops ALL clients' leads.
     used = None if no_make else ops_last_30_days()

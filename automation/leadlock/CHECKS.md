@@ -32,7 +32,7 @@ When they run: 1 on every lead; 2 the moment anything fails; 3 and 4 daily 8:00 
 | 9 | **Security Watch** | Is anything exposed or misconfigured: website, keys, Make, Twilio, client data, consent, email | `python scripts/leadlock_watch.py security` |
 | 10 | **First Client Watch** | Daily 9:21 AM: balance under $5, and when the first client row appears, reminds you to upgrade Airtable, turn on auto-recharge, and make the website repo private (GitHub Pro first) | Scheduled task `leadlock-first-client-airtable-upgrade`, last run |
 | 11 | **Clean Week** | Daily 5:13 PM until Dec 10: counts clean days for setup step 6.4 | Scheduled task `leadlock-a2p-approval-check`, last run |
-| 12 | **Reminders** | One-time dates: Namecheap email (Dec 24), Make renewal (Dec 26), Facebook reconnect (Jan 26), key rotation (Feb 23), Colorado report (July 1, 2027) | Scheduled tasks list: each still enabled, next date |
+| 12 | **Reminders** | Renewals and deadlines (support@ mailbox, domain, Facebook connection, key rotation, Colorado report, Make API key). Warns 14 days before, urgent from 3 days before and every day after until the date is updated. Dates are in `RENEWALS` in `scripts/leadlock_watch.py`; the domain date is read live | Ops Watch "Renewal:" lines |
 
 ## When you need them
 

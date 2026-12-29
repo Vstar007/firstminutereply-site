@@ -42,13 +42,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import leadlock_watch as w  # noqa: E402
 
 CLEAN_WEEK_ENDS = dt.date(2026, 12, 10)
-REMINDERS = [  # also in the phone calendar file "LeadLock reminders.ics"
-    (dt.date(2026, 12, 24), "Namecheap Private Email trial ends Dec 26: keep or cancel"),
-    (dt.date(2026, 12, 26), "Make Core renews ($16)"),
-    (dt.date(2027, 1, 26), "Reconnect Facebook Lead Ads in Make (expires Feb 2)"),
-    (dt.date(2027, 2, 23), "90-day key rotation due"),
-    (dt.date(2027, 7, 1), "File the Colorado periodic report"),
-]
 STATUS = {"FAIL": "BROKEN", "WARN": "WATCH", "PASS": "OK"}
 RANK = {"BROKEN": 3, "WATCH": 2, "NOT RUN": 1, "OK": 0}
 
@@ -72,7 +65,8 @@ CHECKS = [
      ("Twilio balance", "Active paying clients")),
     (11, "Clean Week", "Counts clean days for setup step 6.4", f"Daily until {CLEAN_WEEK_ENDS:%b %d}",
      ("End-to-end test lead", "Errors logged")),
-    (12, "Reminders", "One-time dates (renewals, reconnects, key rotation, state report)", "On their dates", ()),
+    (12, "Reminders", "Renewals and deadlines: warns 14 days before, urgent from 3 days before until it's handled",
+     "Morning and Night Review", ("Renewal:",)),
     (13, "Go-Live Gate", "Must pass before a client's first real lead", "Each review, for every paying client", ("@golive",)),
     (14, "Spot Check", "One-off checks: keys, Twilio, Airtable, balance", "On demand", ()),
     (15, "Audit", "Go-to-market audit, READY TO SELL or NOT READY", "Morning Review on the PC, or /audit", ()),
@@ -100,10 +94,7 @@ def status_rows(errors):
     rows = []
     for num, name, what, when, keys in CHECKS:
         got = lines_for(keys)
-        if num == 12:
-            nxt = next(((d, t) for d, t in REMINDERS if d >= today), None)
-            st, latest = "OK", (f"Next: {nxt[0]:%b %d %Y}, {nxt[1]}" if nxt else "none left") + " (in your phone calendar)"
-        elif num == 13 and n_paying == 0:
+        if num == 13 and n_paying == 0:
             st, latest = "OK", "Not needed yet: 0 paying clients"
         elif num == 14:
             st, latest = "OK", "On demand: python scripts/leadlock_verify.py <check>"
@@ -147,6 +138,8 @@ TODO = [
     (("Each lead belongs", "No leads processed", "Texts only to consented", "Nobody texted after"),
      "Possible customer-data or consent problem. Pause that client (untick active in Airtable Clients) and bring it to the setup session."),
     (("Twilio balance",), "Top up Twilio or turn on auto-recharge."),
+    (("Make subscription",), "Sign in to Make > Subscription and pay the bill, or every scenario stops."),
+    (("Renewal:",), "Handle it, then tell Claude the new date so this line clears."),
     (("Private files", "HTTP redirects", "HTTPS certificate", "Website", "Email domain"),
      "Website or email security problem. Bring it to the setup session."),
 ]
