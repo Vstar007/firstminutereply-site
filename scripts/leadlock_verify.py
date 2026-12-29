@@ -477,7 +477,7 @@ def old_webhook(a):
 def cleanweek(a):
     """6.4: read-only. One line per day of the clean week: did the 8:00 S11 health check pass?
 
-    A day passes when S11 finished successfully that day and sent no "LeadLock daily check"
+    A day passes when S11 finished successfully that day and sent no "FirstMinuteReply daily check"
     problem text (S11 texts the owner only when there were errors or the test lead failed).
     Errors logged that day are listed so they can be explained. Changes nothing anywhere.
     """
@@ -515,7 +515,7 @@ def cleanweek(a):
         sys.exit(f"FAIL: Twilio returned {st}")
     problem = {}
     for msg in msgs.get("messages", []):
-        if msg["body"].startswith("LeadLock daily check"):
+        if msg["body"].startswith(("FirstMinuteReply daily check", "LeadLock daily check")):
             sent = dt.datetime.strptime(msg["date_created"], "%a, %d %b %Y %H:%M:%S %z").astimezone(tz)
             problem.setdefault(sent.date(), msg["body"][:120])
 

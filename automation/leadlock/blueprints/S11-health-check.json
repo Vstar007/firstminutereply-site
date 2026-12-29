@@ -148,7 +148,7 @@
         "timeout": 15,
         "bodyType": "raw",
         "contentType": "application/json",
-        "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"LeadLock Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
+        "data": "{\"auth\":\"{{1.internal_key}}\",\"client_record_id\":\"{{1.health_client_record_id}}\",\"client_id\":\"leadlock-health\",\"name\":\"FirstMinuteReply Health\",\"email\":\"{{1.health_email}}\",\"phone\":\"\",\"sms_ok\":\"false\",\"consent_text\":\"\",\"company\":\"\",\"service\":\"Daily health check - ignore\",\"message\":\"Automated test lead\",\"zip\":\"\",\"source\":\"website\",\"campaign\":\"health-check\",\"dedupe_key\":\"health|{{now}}\",\"received_at\":\"{{now}}\"}"
       },
       "metadata": {
         "designer": {
@@ -308,7 +308,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"LeadLock daily check: test lead {{9.test_lead}}\",\"text\":\"LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\",\"html\":\"LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}"
+                "data": "{\"from\":\"\\\"FirstMinuteReply Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"FirstMinuteReply daily check: test lead {{9.test_lead}}\",\"text\":\"FirstMinuteReply daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\",\"html\":\"FirstMinuteReply daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors.\"}"
               },
               "metadata": {
                 "designer": {
@@ -373,7 +373,7 @@
                   },
                   {
                     "key": "Body",
-                    "value": "LeadLock daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors."
+                    "value": "FirstMinuteReply daily check: {{9.errors}} error(s) in the last 24h; test lead {{9.test_lead}}; Twilio balance ${{ifempty(3.data.balance;\"unknown\")}}. If the test lead failed, open Make and check S1-S6 are ON and the scenario history for errors."
                   }
                 ]
               },
@@ -452,7 +452,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"from\":\"\\\"LeadLock Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"URGENT: LeadLock Twilio balance is low\",\"text\":\"LeadLock URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\",\"html\":\"LeadLock URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\"}"
+                "data": "{\"from\":\"\\\"FirstMinuteReply Health\\\" <{{1.alert_from_email}}>\",\"to\":[\"{{1.owner_email}}\"],\"reply_to\":\"{{1.owner_email}}\",\"subject\":\"URGENT: FirstMinuteReply Twilio balance is low\",\"text\":\"FirstMinuteReply URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\",\"html\":\"FirstMinuteReply URGENT: Twilio balance is ${{ifempty(3.data.balance;\"unknown\")}}. At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: Twilio Console > Billing.\"}"
               },
               "metadata": {
                 "designer": {
@@ -728,7 +728,7 @@
                   },
                   {
                     "key": "Body",
-                    "value": "LeadLock: no leads for {{19.fields.business_name}} in {{19.fields.alert_if_quiet_days}} days. Check their website form and Facebook connection."
+                    "value": "FirstMinuteReply: no leads for {{19.fields.business_name}} in {{19.fields.alert_if_quiet_days}} days. Check their website form and Facebook connection."
                   }
                 ]
               },

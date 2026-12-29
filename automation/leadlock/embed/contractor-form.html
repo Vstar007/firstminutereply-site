@@ -1,17 +1,17 @@
 <!--
-  LeadLock contractor lead form (drop-in snippet).
+  FirstMinuteReply contractor lead form (drop-in snippet).
   Paste this whole block into any page of the contractor's site (WordPress "Custom HTML"
   block, Webflow Embed, Wix HTML, Squarespace Code block, or plain HTML).
 
   Before pasting, change the three values in the CONFIG section below:
-    LEADLOCK_WEBHOOK   the S1 Website Intake webhook URL (same for every contractor)
-    LEADLOCK_CLIENT    this contractor's client_id from the Airtable Clients table
+    FMR_WEBHOOK   the S1 Website Intake webhook URL (same for every contractor)
+    FMR_CLIENT    this contractor's client_id from the Airtable Clients table
     TURNSTILE_SITEKEY  your Cloudflare Turnstile site key (add the contractor's domain to it)
   and in the consent sentence: BUSINESS NAME, LEGAL NAME (drop the brackets if they're the same)
   and PRIVACY_URL (their privacy policy page). See the client consent kit.
 -->
-<div id="leadlock-form-wrap" style="max-width:520px;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a">
-  <form id="leadlock-form" novalidate style="display:grid;gap:12px">
+<div id="fmr-form-wrap" style="max-width:520px;font-family:Arial,Helvetica,sans-serif;color:#1c2b3a">
+  <form id="fmr-form" novalidate style="display:grid;gap:12px">
     <div style="position:absolute;left:-9999px" aria-hidden="true">
       <label for="ll-company-website">Leave empty</label>
       <input type="text" id="ll-company-website" name="companyWebsite" tabindex="-1" autocomplete="off">
@@ -58,21 +58,21 @@
 <script>
 (function () {
   // ---------------- CONFIG ----------------
-  var LEADLOCK_WEBHOOK = "https://hook.us2.make.com/REPLACE_WITH_S1_WEBHOOK";
-  var LEADLOCK_CLIENT = "replace-with-client-id";
+  var FMR_WEBHOOK = "https://hook.us2.make.com/REPLACE_WITH_S1_WEBHOOK";
+  var FMR_CLIENT = "replace-with-client-id";
   var TURNSTILE_SITEKEY = "1x00000000000000000000AA"; // Cloudflare test key: always passes
   // ----------------------------------------
 
-  var form = document.getElementById("leadlock-form");
+  var form = document.getElementById("fmr-form");
   var ok = document.getElementById("ll-ok");
   var err = document.getElementById("ll-err");
   var btn = document.getElementById("ll-submit");
 
-  window.leadlockTurnstileReady = function () {
+  window.fmrTurnstileReady = function () {
     window.turnstile.render("#ll-turnstile", { sitekey: TURNSTILE_SITEKEY });
   };
   var ts = document.createElement("script");
-  ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=leadlockTurnstileReady&render=explicit";
+  ts.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=fmrTurnstileReady&render=explicit";
   ts.async = true; ts.defer = true;
   document.head.appendChild(ts);
 
@@ -89,7 +89,7 @@
 
     var params = new URLSearchParams(window.location.search);
     var payload = {
-      client_id: LEADLOCK_CLIENT,
+      client_id: FMR_CLIENT,
       name: form.name.value.trim(),
       phone: form.phone.value.trim(),
       email: form.email.value.trim(),
@@ -103,7 +103,7 @@
       turnstile_token: token
     };
     btn.disabled = true; btn.textContent = "Sending…";
-    fetch(LEADLOCK_WEBHOOK, {
+    fetch(FMR_WEBHOOK, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)

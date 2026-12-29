@@ -361,7 +361,7 @@ It must print `PASS` for all three tables. Anything missing or misspelled is lis
 - `from_email` at the domain verified in 1.5
 
 `leadlock-health` (for the daily health check):
-- `business_name` = `LeadLock Health`
+- `business_name` = `FirstMinuteReply Health`
 - `active` ticked
 - `from_email` as above
 - `owner_phone` **blank**; `followup_enabled`, `urgent_call` and `weekly_report` **unticked**

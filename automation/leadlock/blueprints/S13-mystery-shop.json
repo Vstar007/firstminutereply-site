@@ -111,7 +111,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Gmail forwarding code: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
+                "data": "{\"from\":\"\\\"FirstMinuteReply\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Gmail forwarding code: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
               },
               "metadata": {
                 "designer": {
@@ -402,7 +402,7 @@
                                 "followAllRedirects": false,
                                 "bodyType": "raw",
                                 "contentType": "application/json",
-                                "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Mystery shop: check this reply: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
+                                "data": "{\"from\":\"\\\"FirstMinuteReply\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Mystery shop: check this reply: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
                               },
                               "metadata": {
                                 "designer": {
@@ -481,7 +481,7 @@
                         "followAllRedirects": false,
                         "bodyType": "raw",
                         "contentType": "application/json",
-                        "data": "{\"from\":\"\\\"LeadLock\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Mystery shop: check this reply: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
+                        "data": "{\"from\":\"\\\"FirstMinuteReply\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"Mystery shop: check this reply: {{3.subject}}\",\"text\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\",\"html\":\"Mystery shop logger. From {{3.from}}. Subject: {{3.subject}}. {{substring(3.body;0;3000)}}\"}"
                       },
                       "metadata": {
                         "designer": {

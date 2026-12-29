@@ -1130,7 +1130,7 @@ def error_alert():
         "lead_phone": m(S(cut("1.lead_phone", 20))), "client_id": m(S(cut("1.client_id", 40))),
     }, filter=filt("Authorized internal call",
                    [cond(m("1.auth"), "text:equal", m(f"{CFG}.internal_key"))]))
-    text = ("LeadLock problem in " + m("3.scenario") + " / " + m("3.step") + ": " + m("3.detail")
+    text = ("FirstMinuteReply problem in " + m("3.scenario") + " / " + m("3.step") + ": " + m("3.detail")
             + " | client " + m("3.client_id") + " | lead " + m("3.lead_email") + " " + m("3.lead_phone"))
     routes = [
         [b.airtable("Log to Errors table", "post", "/Errors", CFG,
@@ -1142,9 +1142,9 @@ def error_alert():
         [b.twilio("SMS to owner", CFG, "Messages",
                   {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
                   onerror=[b.ignore()])],
-        [b.resend("Email to owner", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
-                    from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Alerts",
-                    reply_to=m(f"{CFG}.owner_email"), subject="LeadLock problem: " + m("3.step"),
+        [b.resend("Email to owner", CFG, to=m(f"{CFG}.owner_email"), to_name="FirstMinuteReply owner",
+                    from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply Alerts",
+                    reply_to=m(f"{CFG}.owner_email"), subject="FirstMinuteReply problem: " + m("3.step"),
                     text=text, html=text, onerror=[b.ignore()])],
     ]
     return b.build([trig, cfg, v, b.router("Notify", routes)])
@@ -1244,7 +1244,7 @@ def health_check():
     probe = b.http("Send test lead to S3", m(f"{CFG}.process_lead_url"), "post", timeout="15",
                    json_body='{"auth":"' + m(f"{CFG}.internal_key") + '","client_record_id":"'
                    + m(f"{CFG}.health_client_record_id") + '","client_id":"leadlock-health",'
-                   '"name":"LeadLock Health","email":"' + m(f"{CFG}.health_email") + '","phone":"",'
+                   '"name":"FirstMinuteReply Health","email":"' + m(f"{CFG}.health_email") + '","phone":"",'
                    '"sms_ok":"false","consent_text":"","company":"","service":"Daily health check - ignore",'
                    '"message":"Automated test lead","zip":"","source":"website","campaign":"health-check",'
                    '"dedupe_key":"health|' + m("now") + '","received_at":"' + m("now") + '"}')
@@ -1260,14 +1260,14 @@ def health_check():
         "test_lead": m(f"if(length({F}.data.records) > 0; \"passed\"; \"FAILED\")"),
     })
     V = status["id"]
-    text = ("LeadLock daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
+    text = ("FirstMinuteReply daily check: " + m(f"{V}.errors") + " error(s) in the last 24h; test lead "
             + m(f"{V}.test_lead") + "; Twilio balance $" + m(f"ifempty({Bal}.data.balance;\"unknown\")")
             + ". If the test lead failed, open Make and check S1-S6 are ON and "
             "the scenario history for errors.")
-    report = b.resend("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
-                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
+    report = b.resend("Email daily report", CFG, to=m(f"{CFG}.owner_email"), to_name="FirstMinuteReply owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply Health",
                         reply_to=m(f"{CFG}.owner_email"),
-                        subject="LeadLock daily check: test lead " + m(f"{V}.test_lead"),
+                        subject="FirstMinuteReply daily check: test lead " + m(f"{V}.test_lead"),
                         text=text, html=text, onerror=[b.ignore()])
     problem = filt("Errors or failed test lead",
                    [cond(m(f"{V}.errors"), "number:greater", "0")],
@@ -1275,12 +1275,12 @@ def health_check():
     sms = b.twilio("Text owner about problems", CFG, "Messages",
                    {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"), "Body": text},
                    filter=problem, onerror=[b.ignore()])
-    low_text = ("LeadLock URGENT: Twilio balance is $" + m(f"ifempty({Bal}.data.balance;\"unknown\")")
+    low_text = ("FirstMinuteReply URGENT: Twilio balance is $" + m(f"ifempty({Bal}.data.balance;\"unknown\")")
                 + ". At $0 every client's texts and calls stop. Add funds or turn on auto-recharge now: "
                 "Twilio Console > Billing.")
-    low_balance = b.resend("Email: Twilio balance low", CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
-                           from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock Health",
-                           reply_to=m(f"{CFG}.owner_email"), subject="URGENT: LeadLock Twilio balance is low",
+    low_balance = b.resend("Email: Twilio balance low", CFG, to=m(f"{CFG}.owner_email"), to_name="FirstMinuteReply owner",
+                           from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply Health",
+                           reply_to=m(f"{CFG}.owner_email"), subject="URGENT: FirstMinuteReply Twilio balance is low",
                            text=low_text, html=low_text, onerror=[b.ignore()],
                            filter=filt("Balance under $10 or unreadable",
                                        [cond(m(f"{Bal}.statusCode"), "number:notequal", "200")],
@@ -1301,7 +1301,7 @@ def health_check():
     Rq = recent["id"]
     quiet_sms = b.twilio("Text owner: client gone quiet", CFG, "Messages",
                          {"To": m(f"{CFG}.owner_phone"), "From": m(f"{CFG}.alert_from_number"),
-                          "Body": "LeadLock: no leads for " + m(f"{I}.fields.business_name") + " in "
+                          "Body": "FirstMinuteReply: no leads for " + m(f"{I}.fields.business_name") + " in "
                                   + m(f"{I}.fields.alert_if_quiet_days")
                                   + " days. Check their website form and Facebook connection."},
                          filter=filt("No recent leads", [cond(m(f"length({Rq}.data.records)"), "number:equal", "0")]),
@@ -1363,10 +1363,10 @@ def marketplace_email():
     A = ai["id"]
 
     def owner_mail(label, subject, **kw):
-        body = ("Email to the LeadLock lead inbox for client " + m(f"{C}.data.records[1].fields.client_id")
+        body = ("Email to the FirstMinuteReply lead inbox for client " + m(f"{C}.data.records[1].fields.client_id")
                 + ". From " + m(f"{V}.from") + ". Subject: " + m(f"{V}.subject") + ". " + m(cut(f"{V}.body", 3000)))
-        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
-                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="FirstMinuteReply owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply",
                         reply_to=m(f"{CFG}.owner_email"), subject=subject, text=body, html=body,
                         onerror=[b.ignore()], **kw)
 
@@ -1406,7 +1406,7 @@ def marketplace_email():
             "client_record_id": m(f"{C}.data.records[1].id"),
             "client_id": m(cf("client_id")), "name": m(f"{L0}.name"), "email": m(f"{L0}.email"),
             "phone": phone_expr, "sms_ok": sms_ok,
-            "consent_text": "Marketplace lead (" + m(f"{L0}.source") + "). No LeadLock SMS consent box.",
+            "consent_text": "Marketplace lead (" + m(f"{L0}.source") + "). No FirstMinuteReply SMS consent box.",
             "company": "", "service": m(f"{L0}.service"), "message": m(f"{L0}.message"),
             "zip": m(f"{L0}.zip"), "source": m(f"{L0}.source"), "campaign": m(f"{L0}.source") + "_email",
             "dedupe_key": m(f"{N}.dedupe_key"), "received_at": m("now"),
@@ -1484,8 +1484,8 @@ def mystery_shop():
     def owner_mail(label, subject, **kw):
         body = ("Mystery shop logger. From " + m(f"{V}.from") + ". Subject: " + m(f"{V}.subject")
                 + ". " + m(cut(f"{V}.body", 3000)))
-        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="LeadLock owner",
-                        from_email=m(f"{CFG}.alert_from_email"), from_name="LeadLock",
+        return b.resend(label, CFG, to=m(f"{CFG}.owner_email"), to_name="FirstMinuteReply owner",
+                        from_email=m(f"{CFG}.alert_from_email"), from_name="FirstMinuteReply",
                         reply_to=m(f"{CFG}.owner_email"), subject=subject, text=body, html=body,
                         onerror=[b.ignore()], **kw)
 

@@ -200,7 +200,7 @@
                   },
                   {
                     "key": "Body",
-                    "value": "LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}"
+                    "value": "FirstMinuteReply problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}"
                   }
                 ]
               },
@@ -260,7 +260,7 @@
                 "followAllRedirects": false,
                 "bodyType": "raw",
                 "contentType": "application/json",
-                "data": "{\"from\":\"\\\"LeadLock Alerts\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"LeadLock problem: {{3.step}}\",\"text\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\",\"html\":\"LeadLock problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\"}"
+                "data": "{\"from\":\"\\\"FirstMinuteReply Alerts\\\" <{{2.alert_from_email}}>\",\"to\":[\"{{2.owner_email}}\"],\"reply_to\":\"{{2.owner_email}}\",\"subject\":\"FirstMinuteReply problem: {{3.step}}\",\"text\":\"FirstMinuteReply problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\",\"html\":\"FirstMinuteReply problem in {{3.scenario}} / {{3.step}}: {{3.detail}} | client {{3.client_id}} | lead {{3.lead_email}} {{3.lead_phone}}\"}"
               },
               "metadata": {
                 "designer": {

@@ -139,11 +139,11 @@ def status_rows(errors):
 TODO = [
     (("S1 ", "S2 ", "S3 ", "S4 ", "S5 ", "S6 ", "S7 ", "S8 ", "S10 ", "S11 ", "End-to-end", "Every lead answered",
       "24 h follow-up", "Texts delivered", "Errors logged", "First text", "Answer speed", "Claude wrote"),
-     "Real leads may be affected. Open Make, read the error in History, and bring it to the LeadLock setup session."),
+     "Real leads may be affected. Open Make, read the error in History, and bring it to the FirstMinuteReply setup session."),
     (("No live key", "No key-shaped"), "Rotate that key now, then delete the copy."),
     (("Deployed scenarios", "Only the expected Make webhooks", "Every scenario has", "Twilio numbers point",
       "Outbound calls", "Twilio daily spending alarm"),
-     "The setup was changed outside the reviewed process. Bring it to the LeadLock setup session."),
+     "The setup was changed outside the reviewed process. Bring it to the FirstMinuteReply setup session."),
     (("Each lead belongs", "No leads processed", "Texts only to consented", "Nobody texted after"),
      "Possible customer-data or consent problem. Pause that client (untick active in Airtable Clients) and bring it to the setup session."),
     (("Twilio balance",), "Top up Twilio or turn on auto-recharge."),
@@ -158,10 +158,10 @@ def todo_lines(errors):
         if lvl == "PASS":
             continue
         if "could not read (HTTP 40" in det:
-            fix = ("The monitor's key can't read this, so the check couldn't run. LeadLock itself is not affected. "
+            fix = ("The monitor's key can't read this, so the check couldn't run. FirstMinuteReply itself is not affected. "
                    "Fix the key's value or permissions (automation/leadlock/monitor/README.md).")
         else:
-            fix = next((f for keys, f in TODO if any(chk.startswith(k) for k in keys)), "Bring it to the LeadLock setup session.")
+            fix = next((f for keys, f in TODO if any(chk.startswith(k) for k in keys)), "Bring it to the FirstMinuteReply setup session.")
         out.append(f"{STATUS[lvl]}: {chk}. {fix}")
     out += [f"BROKEN: {e}" for e in errors.values()]
     return out or ["Nothing to do."]
@@ -255,7 +255,7 @@ def send_email(subject, md):
     if not key or not to:
         print("Email not sent: RESEND_KEY or OWNER_EMAIL missing")
         return False
-    body = json.dumps({"from": "LeadLock Monitor <monitor@firstminutereply.com>", "to": [to], "subject": subject,
+    body = json.dumps({"from": "FirstMinuteReply Monitor <monitor@firstminutereply.com>", "to": [to], "subject": subject,
                        "html": to_html(md), "text": md}).encode()
     req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST",
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -306,7 +306,7 @@ def main():
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(md)
     print("\n" + md)
-    subject = (("URGENT: " if counts["BROKEN"] else "") + f"LeadLock {kind}: {counts['OK']} OK, {counts['WATCH']} WATCH, "
+    subject = (("URGENT: " if counts["BROKEN"] else "") + f"FirstMinuteReply {kind}: {counts['OK']} OK, {counts['WATCH']} WATCH, "
                f"{counts['BROKEN']} BROKEN")
     if not a.no_email:
         send_email(subject, md)

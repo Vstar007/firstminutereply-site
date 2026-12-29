@@ -393,12 +393,12 @@ def ops():
     by_client = {c["fields"].get("client_id"): c for c in cl}
 
     # End-to-end proof: S11 sends a test lead through S3 (Claude, Airtable) every day at 8:00, checks it
-    # arrived, then deletes it. It texts the owner "LeadLock daily check: ..." only when something failed.
+    # arrived, then deletes it. It texts the owner "FirstMinuteReply daily check: ..." only when something failed.
     s11 = [] if no_make else [x for x in (cached("logs7294345", lambda: scenario_logs(7294345)) or [])
            if x.get("eventType") == "EXECUTION_END" and x.get("status") in (1, 2)
            and (ts(x.get("timestamp")) or NOW) >= NOW - dt.timedelta(hours=26)]
     msgs = cached("msgs", lambda: twilio_messages(client_numbers(cl)))
-    problem = [x for x in msgs or [] if str(x.get("body", "")).startswith("LeadLock daily check")]
+    problem = [x for x in msgs or [] if str(x.get("body", "")).startswith(("FirstMinuteReply daily check", "LeadLock daily check"))]
     if not no_make:   # without Make access S11's runs can't be read; the "Make access" line says why
         add(S, "PASS" if s11 and msgs is not None and not problem else "FAIL",
             "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)",
@@ -684,7 +684,7 @@ def security():
     at = vals.get("airtable") or v.os.environ.get("AIRTABLE_TOKEN")
     st, data = v.call("https://api.airtable.com/v0/meta/bases", headers={"Authorization": f"Bearer {at}"})
     nb = len(data.get("bases", [])) if st == 200 else -1
-    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the LeadLock base" + tag,
+    add(S, "PASS" if nb == 1 else "FAIL", "Airtable token reaches only the FirstMinuteReply base" + tag,
         f"{nb} base(s)" if st == 200 else why(st))
 
     # Make.
@@ -742,7 +742,7 @@ def security():
                 wrong.append(f"{mask(n['phone_number'])} {what} go elsewhere")
             elif "token=" not in query:   # S5/S7 reject calls without this shared token
                 wrong.append(f"{mask(n['phone_number'])} {what} webhook has no secret token")
-    add(S, "FAIL" if wrong or st != 200 else "PASS", "Twilio numbers point only at LeadLock (S5 texts, S7 calls)",
+    add(S, "FAIL" if wrong or st != 200 else "PASS", "Twilio numbers point only at FirstMinuteReply (S5 texts, S7 calls)",
         "; ".join(wrong) if wrong else (f"{len(d.get('incoming_phone_numbers', []))} number(s) ok"
                                         + (" (basic check: Make access failed, exact webhook not compared)" if no_make else "")
                                         if st == 200 else why(st)))
@@ -908,7 +908,7 @@ def golive(client_id):
     for n_ in mine:
         ok_sms = n_.get("sms_url", "").partition("?")[0] == hooks[3141020] and "token=" in n_.get("sms_url", "")
         ok_voice = n_.get("voice_url", "").partition("?")[0] == hooks[3141150] and "token=" in n_.get("voice_url", "")
-        add(S, "PASS" if ok_sms and ok_voice else "FAIL", "Number routed to LeadLock (S5 texts, S7 calls, with token)",
+        add(S, "PASS" if ok_sms and ok_voice else "FAIL", "Number routed to FirstMinuteReply (S5 texts, S7 calls, with token)",
             "ok" if ok_sms and ok_voice else "set its messaging and voice webhooks (SETUP client step 3)")
     st, d = v.call("https://messaging.twilio.com/v1/Services", headers=hdr)
     approved = False
