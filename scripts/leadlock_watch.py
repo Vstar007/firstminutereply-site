@@ -183,6 +183,23 @@ def domain_expiry():
                                     if e.get("eventAction") == "expiration") if x), None)
 
 
+def e2e_result(finished, msgs, twilio_problem=""):
+    """(level, detail) for the daily S11 test lead. S11 also texts the owner when the only problem is an
+    error logged in the last 24 h; that has its own line, so it must not mark a passed test lead broken."""
+    if msgs is not None:
+        said = [str(x.get("body", "")) for x in msgs
+                if str(x.get("body", "")).startswith(("FirstMinuteReply daily check", "LeadLock daily check"))]
+        bad = [b for b in said if "test lead passed" not in b]
+        if bad:
+            return "FAIL", "S11 reported a problem: " + bad[0][:120]
+        if finished:
+            return "PASS", "today's test lead passed" + (
+                " (S11's text was about an error logged in the 24 h before 8 AM)" if said else "")
+    if not finished:
+        return "FAIL", "S11 did not finish in the last 26 h"
+    return "FAIL", "S11 finished, but its alert texts couldn't be checked: Twilio " + twilio_problem
+
+
 def screened_out(calls, since):
     """Callers to our own line who never pressed a key, so the phone never rang (S7 spam gate).
     A connected call has a second, forwarded leg whose parent is the caller's call."""
@@ -445,14 +462,9 @@ def ops():
            if x.get("eventType") == "EXECUTION_END" and x.get("status") in (1, 2)
            and (ts(x.get("timestamp")) or NOW) >= NOW - dt.timedelta(hours=26)]
     msgs = cached("msgs", lambda: twilio_messages(client_numbers(cl)))
-    problem = [x for x in msgs or [] if str(x.get("body", "")).startswith(("FirstMinuteReply daily check", "LeadLock daily check"))]
     if not no_make:   # without Make access S11's runs can't be read; the "Make access" line says why
-        add(S, "PASS" if s11 and msgs is not None and not problem else "FAIL",
-            "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)",
-            "today's test lead passed" if s11 and msgs is not None and not problem
-            else ("S11 reported a problem: " + problem[0]["body"][:90] if problem
-                  else ("S11 finished, but its alert texts couldn't be checked: Twilio " + why(_cache.get("twilio_status"))
-                        if s11 else "S11 did not finish in the last 26 h")))
+        level, detail = e2e_result(bool(s11), msgs, "" if msgs is not None else why(_cache.get("twilio_status")))
+        add(S, level, "End-to-end test lead (S11 -> S3 -> Claude -> Airtable)", detail)
 
     # Outcomes for real leads.
     real = [r for r in leads if r["fields"].get("client_id") not in ("leadlock-health",)
@@ -471,27 +483,29 @@ def ops():
                 very_slow.append(secs)
             elif secs > 60:
                 slow.append(secs)
-        if f.get("ai_used") != "true":
+        if f.get("ai_used") != "true" and f.get("source") != "missed_call":   # missed calls get a fixed text, not Claude
             no_ai.append(r)
         if f.get("sms_ok") == "true" and not f.get("sms_text"):
             no_sms.append(r)
         if (f.get("followup_enabled") == "true" and f.get("status") == "Contacted"
                 and not f.get("follow_up_count") and age_h > 36):
             missed_fu.append(r)
-    speeds = sorted(r["fields"]["response_seconds"] for r in real
+    forms = [r for r in real if r["fields"].get("source") != "missed_call"]
+    speeds = sorted(r["fields"]["response_seconds"] for r in forms
                     if isinstance(r["fields"].get("response_seconds"), (int, float)))
     if not real:
         add(S, "PASS", "Real leads (72 h)", "none yet; the S11 test lead above proves the path works")
     else:
         med = speeds[len(speeds) // 2] if speeds else None
-        add(S, "PASS", "Real leads (72 h)", f"{len(real)} lead(s); median answer {med} s")
+        add(S, "PASS", "Real leads (72 h)", f"{len(forms)} form/ad lead(s)" + (f", median answer {med} s" if med is not None else "")
+            + f"; {len(real) - len(forms)} missed call(s), tests and spam included")
         add(S, "FAIL" if unanswered else "PASS", "Every lead answered",
             f"{len(unanswered)} lead(s) older than 10 min with no reply logged" if unanswered else "all answered")
         add(S, "FAIL" if very_slow else ("WARN" if slow else "PASS"), "Answer speed (goal: under 60 s)",
             f"{len(very_slow)} over 5 min, {len(slow)} over 60 s" if (slow or very_slow) else "all under 60 s")
         add(S, "WARN" if no_ai else "PASS", "Claude wrote the reply",
             f"{len(no_ai)} lead(s) got the safe fallback text (check S6 alerts / Anthropic credit)" if no_ai
-            else "AI used for every lead")
+            else ("AI used for every form/ad lead" if forms else "no form/ad leads to check (missed calls use a fixed text)"))
         add(S, "FAIL" if no_sms else "PASS", "First text sent to consented leads",
             f"{len(no_sms)} consented lead(s) have no text logged" if no_sms else "ok")
         add(S, "FAIL" if missed_fu else "PASS", "24 h follow-up",
@@ -557,7 +571,7 @@ def ops():
             add(S, level, "Make subscription paid", detail)
         else:
             add(S, "WARN", "Make subscription paid",
-                f"could not read billing (HTTP {st1}/{st2}): check Make > Subscription yourself")
+                f"could not read (HTTP {st1 if st1 != 200 else st2}): this doesn't mean the bill is unpaid")
 
     try:
         sid, hdr = twilio_hdr()

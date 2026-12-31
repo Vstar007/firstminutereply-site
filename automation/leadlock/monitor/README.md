@@ -18,7 +18,7 @@ Each monitor key is new, named "LeadLock monitor", and can only read. If the mon
 
 | GitHub secret | Where to make it | Access to choose |
 |---|---|---|
-| `MAKE_API_TOKEN` | Make: profile picture, Profile, API access, Add token | Scopes `scenarios:read` and `hooks:read` only |
+| `MAKE_API_TOKEN` | Make: profile picture, Profile, API access, Add token | Scopes `scenarios:read`, `hooks:read` and `organizations:read` only (the last one is for the "Make subscription paid" check; without it that line says HTTP 401) |
 | `AIRTABLE_TOKEN` | airtable.com/create/tokens, Create token | Scopes `data.records:read` and `schema.bases:read`; access: the LeadLock base only |
 | `TWILIO_ACCOUNT_SID` | Twilio Console home page (starts AC) | Not a secret, but store it here |
 | `TWILIO_API_KEY` / `TWILIO_API_SECRET` | Twilio: Account, API keys and tokens, Create API key | Type **Standard**. A Restricted key was tried on 2026-12-04 and couldn't read phone numbers, dialing permissions, usage triggers or the balance |
